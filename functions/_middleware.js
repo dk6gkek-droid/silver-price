@@ -1,6 +1,6 @@
 // V48: cache-only initial HTML; no extra upstream price requests.
 const DAY=86400000;
-const paths=new Map([["/","home"],["/index.html","home"],["/silver-price-1kg","kg"],["/silver-price-1kg.html","kg"],["/silver-price-1don","don"],["/silver-price-1don.html","don"],["/silver-price-100g","hundred"],["/silver-price-100g.html","hundred"],["/silver-risk","risk"],["/silver-risk.html","risk"]]);
+const paths=new Map([["/","home"],["/index.html","home"],["/silver-price-1kg","kg"],["/silver-price-1kg.html","kg"],["/silver-price-1don","don"],["/silver-price-1don.html","don"],["/silver-price-100g","hundred"],["/silver-price-100g.html","hundred"],["/silver-risk","risk"],["/silver-risk.html","risk"],["/silver-bar-guide","bar"],["/silver-bar-guide.html","bar"],["/silver-vs-gold","compare"],["/silver-vs-gold.html","compare"],["/fed-silver-gold","fed"],["/fed-silver-gold.html","fed"]]);
 const positive=n=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 const won=n=>Math.round(n).toLocaleString("ko-KR")+"원";
@@ -18,27 +18,31 @@ async function save(path,res){try{const d=await res.json();if(path==="current"?!
 function build(kind,current,premium,longterm,history){
  const values={},html={};const set=(id,value)=>{values[id]=String(value)};
  const addNote=[];
- if(validCurrent(current)&&kind!=="risk"){
+ if(validCurrent(current)&&["home","kg","don","hundred","bar"].includes(kind)){
   const g=current.xagUsd*current.usdKrw/31.1034768;
   if(kind==="home"){for(const [id,m] of [["priceDonHero",3.75],["price100g",100],["price500g",500],["price1kg",1000]])set(id,won(g*m));set("xagPrice",usd(current.xagUsd));set("usdKrw",won(current.usdKrw));set("updatedAt",stamp(current.updatedAt));set("apiStatus","최근 저장 시세 · 자동 갱신");}
   else if(kind==="kg"){set("p",won(g*1000));set("i1",won(g*1000))}
   else if(kind==="don")set("p",won(g*3.75));
   else if(kind==="hundred"){for(const [id,m] of [["p100",100],["p100b",100],["p1don",3.75],["p500",500],["p1000",1000]])set(id,won(g*m))}
-  if(kind!=="home")set("src","최근 저장 시세 · 국제 은 "+usd(current.xagUsd)+"/oz · 환율 "+won(current.usdKrw)+" · "+stamp(current.updatedAt));
+  if(kind==="bar"){for(const m of [100,500,1000]){set("b"+m,won(g*m));set("b"+m+"v",won(g*m*1.10))}set("pbIntl",won(g*1000));set("barSource","최근 저장 시세 · "+stamp(current.updatedAt))}
+  if(["kg","don","hundred"].includes(kind))set("src","최근 저장 시세 · 국제 은 "+usd(current.xagUsd)+"/oz · 환율 "+won(current.usdKrw)+" · "+stamp(current.updatedAt));
   addNote.push("국제 은가격 기준 "+stamp(current.updatedAt)+" (최근 저장값)");
  }
- if(validPremium(premium)&&["home","kg"].includes(kind)){
+ if(validPremium(premium)&&["home","kg","bar"].includes(kind)){
   const actual=premium.mode==="actual",label=actual?"KB 고객 구매가":"KB 구조 기준 구매 예상가",sell=actual?"KB 고객 판매가":"KB 구조 기준 판매 예상가",basis=(actual?"KB 고시":"KB 구조 기준 예상값")+" · "+dateOnly(premium.date)+(actual&&/^\d{2}:\d{2}:\d{2}$/.test(premium.time||"")?" "+premium.time:"")+" · 최근 저장값";
   if(kind==="kg"){for(const id of ["k1","heroBuy"])set(id,won(premium.customerBuy));for(const id of ["kSell","heroSell"])set(id,won(premium.customerSell));set("gap",pct(premium.premiumPct));set("roundGap",pct(premium.roundTripGapPct));set("kbLabel",label);set("kbSellLabel",sell);set("heroBuyLabel",label);set("heroSellLabel",sell);set("ks",basis)}
+  else if(kind==="bar"){set("pbKb",won(premium.customerBuy));set("pbKbLabel",label);set("pbPct",pct(premium.premiumPct));set("pbIntl",won(premium.theoretical1kg));set("pbSource",basis)}
   else {set("premiumKbBuy",won(premium.customerBuy));set("premiumKbLabel",label);set("premiumPct",pct(premium.premiumPct));set("premiumIntl",won(premium.theoretical1kg));set("premiumSource",basis);set("snapshotText",pct(premium.premiumPct));set("premiumHeroMeta",basis);set("checkPremium","국제가 대비 "+pct(premium.premiumPct))}
   addNote.push(basis);
  }
- if(["home","risk"].includes(kind)&&longterm&&recent(longterm.generatedAt,14*DAY)){
+ if(["home","risk","compare","fed"].includes(kind)&&longterm&&recent(longterm.generatedAt,14*DAY)){
   const rows=[];
-  for(const y of [5,10,20]){const m=longterm.metrics?.[y],s=m?.silverMdd;if(!s||!finite(s.value)||s.value>0||s.value< -100)continue;const id=kind==="home"?"mdd"+y:"r"+y;set(id,pct(s.value));set(id+(kind==="home"?"date":"d"),dateOnly(s.peakDate)+" → "+dateOnly(s.troughDate));rows.push("<tr><td>"+y+"년</td><td>"+pct(m.silverReturn)+"</td><td>"+pct(m.goldReturn)+"</td><td>"+pct(s.value)+"</td><td>"+pct(m.goldMdd?.value)+"</td></tr>")}
+  for(const y of [5,10,20]){const m=longterm.metrics?.[y],s=m?.silverMdd;if(!s||!finite(s.value)||s.value>0||s.value< -100)continue;if(["home","risk"].includes(kind)){const id=kind==="home"?"mdd"+y:"r"+y;set(id,pct(s.value));set(id+(kind==="home"?"date":"d"),dateOnly(s.peakDate)+" → "+dateOnly(s.troughDate));}rows.push("<tr><td>"+y+"년</td><td>"+pct(m.silverReturn)+"</td><td>"+pct(m.goldReturn)+"</td><td>"+pct(s.value)+"</td><td>"+pct(m.goldMdd?.value)+"</td></tr>")}
   if(rows.length===3&&kind==="risk")html.riskTable=rows.join("");
+  if(rows.length===3&&kind==="compare")html.vgTable=rows.join("");
+  if(kind==="fed"&&Array.isArray(longterm.cycles)){for(const [cycle,id] of [["2004-2006","c1"],["2015-2018","c2"],["2022-2023","c3"]]){const v=longterm.cycles.find(x=>x.id===cycle);if(finite(v?.silver?.change)&&finite(v?.gold?.change))set(id,"은 "+pct(v.silver.change)+" · 금 "+pct(v.gold.change))}}
   if(rows.length&&kind==="home"){const m=longterm.metrics?.[20];if(m&&finite(m.silverMdd?.value)){set("checkMdd","20년 MDD "+pct(m.silverMdd.value));set("silverReturn",pct(m.silverReturn));set("goldReturn",pct(m.goldReturn));set("riskCompare","은 MDD "+pct(m.silverMdd.value)+" · 금 MDD "+pct(m.goldMdd?.value))}}
-  if(rows.length)addNote.push("장기 분석 계산 기준 "+stamp(longterm.generatedAt));
+  if(rows.length||kind==="fed"&&Object.keys(values).length)addNote.push("장기 분석 계산 기준 "+stamp(longterm.generatedAt));
  }
  if(kind==="home"&&validCurrent(current)&&history&&recent(history.fetchedAt,7*DAY)&&Array.isArray(history.rows)){
   const ref=timestamp(current.updatedAt),rs=history.rows.filter(r=>positive(r.__price)&&Number.isFinite(timestamp(r.__date))&&timestamp(r.__date)>=ref-365*DAY&&timestamp(r.__date)<=ref+DAY);
@@ -55,9 +59,9 @@ export async function onRequest(context){
  const kind=paths.get(url.pathname);
  if(!kind||!response.ok||!response.headers.get("content-type")?.includes("text/html"))return response;
  try{
-  const [current,premium,longterm,history]=await Promise.all([kind==="risk"?null:read("v48-html-current"),["home","kg"].includes(kind)?read("v48-html-premium"):null,["home","risk"].includes(kind)?read("longterm-final-v36"):null,kind==="home"?read("raw-XAG-8500-v36"):null]);
+  const [current,premium,longterm,history]=await Promise.all([["home","kg","don","hundred","bar"].includes(kind)?read("v48-html-current"):null,["home","kg"].includes(kind)?read("v48-html-premium"):null,["home","risk","compare","fed"].includes(kind)?read("longterm-final-v36"):null,kind==="home"?read("raw-XAG-8500-v36"):null]);
   const data=build(kind,current,premium,longterm,history);
-  if(!Object.keys(data.values).length)return response;
+  if(!Object.keys(data.values).length&&!Object.keys(data.html).length)return response;
   const rewriter=new HTMLRewriter();
   for(const [id,value] of Object.entries(data.values))rewriter.on("#"+id,{element(e){e.setInnerContent(value)}});
   for(const [id,value] of Object.entries(data.html))rewriter.on("#"+id,{element(e){e.setInnerContent(value,{html:true})}});
