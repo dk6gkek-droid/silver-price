@@ -24,5 +24,5 @@ const $=id=>document.getElementById(id),pct=n=>Number.isFinite(n)?`${n>=0?"+":""
 fetch("/api/longterm",{cache:"no-store"}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{
  [5,10,20].forEach(y=>{const m=d.metrics?.[y]?.silverMdd;if(m){$("r"+y).textContent=pct(m.value);$("r"+y).className="down";$("r"+y+"d").textContent=`${String(m.peakDate).slice(0,10)} → ${String(m.troughDate).slice(0,10)}`}});
  $("riskTable").innerHTML=[5,10,20].map(y=>{const m=d.metrics[y];return `<tr><td>${y}년</td><td>${pct(m.silverReturn)}</td><td>${pct(m.goldReturn)}</td><td>${pct(m.silverMdd?.value)}</td><td>${pct(m.goldMdd?.value)}</td></tr>`}).join("");
-}).catch(()=>{$("riskTable").innerHTML='<tr><td colspan="5">장기 데이터 API 연결을 확인해 주세요.</td></tr>'});
+}).catch(()=>{if(!document.querySelector(".v48-snapshot-note")||$("riskTable").querySelectorAll("tr").length<3)$("riskTable").innerHTML='<tr><td colspan="5">장기 데이터 API 연결을 확인해 주세요.</td></tr>'});
 </script></body></html>
