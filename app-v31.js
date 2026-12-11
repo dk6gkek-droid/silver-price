@@ -18,7 +18,7 @@ async function getStable(u,key,maxAge){try{const d=await get(u);saveLocal(key,d)
 async function load(){
  try{
    const {d,stale}=await getStable(API.current,"st_current_v36",6*60*60*1000);
-   state.xag=Number(d.xagUsd);state.fx=Number(d.usdKrw);
+   const x=Number(d.xagUsd),fx=Number(d.usdKrw);if(d.xagUsd==null||d.usdKrw==null||!Number.isFinite(x)||!Number.isFinite(fx)||x<=0||fx<=0)throw Error("invalid price");state.xag=x;state.fx=fx;
    $("apiStatus").textContent=stale?"최근 저장 시세 · API 재연결 대기":"실제 API 데이터";
    if(!stale)$("apiStatus").classList.add("ok");
    if(d.updatedAt)$("updatedAt").textContent=new Date(d.updatedAt).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});
@@ -32,8 +32,8 @@ async function load(){
    const {d}=await getStable(API.longterm,"st_longterm_v36",30*24*60*60*1000);
    state.longterm=d;renderLongterm()
  }catch(e){
-   document.querySelectorAll('[id^="mdd"]').forEach(x=>{if(!x.id.includes("date"))x.textContent="데이터 확인 중"});
-   $("fedSummary").textContent="장기 데이터 연결을 확인하면 자동 계산됩니다."
+   document.querySelectorAll('[id^="mdd"]').forEach(x=>{if(!x.id.includes("date")&&!/%/.test(x.textContent))x.textContent="자료 확인 필요"});
+   if(!/%/.test($("fedSummary").textContent))$("fedSummary").textContent="장기 데이터 연결을 확인하면 자동 계산됩니다."
  }
 }
 
@@ -48,6 +48,8 @@ async function loadPremium(){
     const d=await get(API.premium);
     const buy=Number(d.customerBuy);
     const pp=Number(d.premiumPct);
+    if(!["actual","estimate"].includes(d.mode)||!Number.isFinite(buy)||buy<=0||d.premiumPct==null||!Number.isFinite(pp)||!Number.isFinite(d.theoretical1kg)||d.theoretical1kg<=0)throw Error("invalid premium");
+    if($("premiumIntl"))$("premiumIntl").textContent=won(d.theoretical1kg);
 
     if($("premiumKbBuy")) $("premiumKbBuy").textContent=won(buy);
     if($("premiumPct")){
@@ -63,9 +65,9 @@ async function loadPremium(){
         :`KB 가격조회 파싱 실패 시 공식 판매마진(19%)·부가세 구조로 계산한 예상값 · ${dt}`;
     }
   }catch(e){
-    if($("premiumKbBuy")) $("premiumKbBuy").textContent="잠시 후 확인";
+    if($("premiumKbBuy")&&!/\d/.test($("premiumKbBuy").textContent)) $("premiumKbBuy").textContent="가격 확인 필요";
     if($("premiumSource")){
-      $("premiumSource").textContent="KB 가격 비교는 메인 시세와 독립적으로 불러옵니다. 현재 비교 데이터 연결을 확인해 주세요.";
+      $("premiumSource").textContent=document.querySelector(".v48-snapshot-note")&&/\d/.test($("premiumKbBuy")?.textContent||"")?$("premiumSource").textContent+" · 새 데이터 연결 실패, 저장값 유지":"KB 가격 비교 데이터 연결을 확인해 주세요.";
     }
   }
 }
