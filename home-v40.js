@@ -23,7 +23,7 @@
     const status=byId("apiStatus");
     if(label)label.textContent=kbLabel.includes("예상")?"예상 은 프리미엄*":"오늘 은 프리미엄*";
     if(snap){
-      snap.textContent=Number.isFinite(prem)?fmtPct(prem):"계산 중";
+      snap.textContent=Number.isFinite(prem)?fmtPct(prem):"가격 확인 필요";
       snap.className=`value premium-hero-value ${Number.isFinite(prem)?(prem>=0?"up":"down"):""}`.trim();
     }
     if(meta){
@@ -35,7 +35,7 @@
       }
     }
     if(status){
-      status.textContent=kbLabel.includes("예상")?"공식 가격구조 기반 예상치":"KB 실버바 1kg 기준";
+      if(Number.isFinite(prem)&&!status.textContent.includes("저장")&&!status.textContent.includes("실패"))status.textContent=kbLabel.includes("예상")?"공식 가격구조 기반 예상치":"KB 실버바 1kg 기준";
     }
     if(box){
       box.classList.toggle("estimate", kbLabel.includes("예상"));
@@ -84,9 +84,8 @@
   }
 
   function renderCost(){
-    let intl=null;
-    try{if(typeof pg==="function")intl=pg()*1000}catch(e){}
-    if(!Number.isFinite(intl))intl=parseWon(text("premiumIntl"));
+    let intl=parseWon(text("premiumIntl"));
+    if(!Number.isFinite(intl)){try{if(typeof pg==="function"){const g=pg();if(Number.isFinite(g)&&g>0)intl=g*1000}}catch(e){}}
     const vat=Number.isFinite(intl)?intl*1.10:null;
     const real=parseWon(text("premiumKbBuy"));
     set("costIntl",fmtWon(intl));set("costVat",fmtWon(vat));set("costReal",fmtWon(real));
