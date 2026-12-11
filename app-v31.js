@@ -9,7 +9,7 @@ function change(cur,old){return Number.isFinite(cur)&&Number.isFinite(old)&&old?
 function normalize(a){return Array.isArray(a)?a.map(r=>({date:r.day||r.date||r.timestamp||r.time,price:Number(r.avg_price??r.price??r.close??r.max_price)})).filter(x=>x.date&&Number.isFinite(x.price)).sort((a,b)=>new Date(a.date)-new Date(b.date)):[]}
 function render(){const g=pg(); if(Number.isFinite(g)){ $("priceDonHero").textContent=won(g*3.75);$("price100g").textContent=won(g*100);$("price500g").textContent=won(g*500);$("price1kg").textContent=won(g*1000);calc()}
  if(Number.isFinite(state.xag))$("xagPrice").textContent="$"+state.xag.toFixed(2);if(Number.isFinite(state.fx))$("usdKrw").textContent=won(state.fx);
- if(state.hist.length){const c=state.xag||state.hist.at(-1).price;const vals=[["change1d",1],["change1w",7],["change1m",30],["change1y",365]];let snap=[];for(const [id,d] of vals){const v=change(c,nearest(d));$(id).textContent=pct(v);$(id).className=cls(v);if(d==1||d==7||d==365)snap.push(`${d==1?"오늘":d==7?"1주":"1년"} <span class="${cls(v)}">${pct(v)}</span>`)}$("snapshotText").innerHTML=snap.join(" · ")}
+ if(state.hist.length){const c=state.xag||state.hist.at(-1).price;const vals=[["change1d",1],["change1w",7],["change1m",30],["change1y",365]];let snap=[];for(const [id,d] of vals){const v=change(c,nearest(d));$(id).textContent=pct(v);$(id).className=cls(v);if(d==1||d==7||d==365)snap.push(`${d==1?"오늘":d==7?"1주":"1년"} <span class="${cls(v)}">${pct(v)}</span>`)}/* snapshotText is reserved for the KB premium; history belongs in its own cards. */}
 }
 function saveLocal(k,v){try{localStorage.setItem(k,JSON.stringify({t:Date.now(),v}))}catch(e){}}
 function readLocal(k,maxAge){try{const x=JSON.parse(localStorage.getItem(k)||"null");return x&&Date.now()-x.t<=maxAge?x.v:null}catch(e){return null}}
@@ -23,7 +23,7 @@ async function load(){
    if(!stale)$("apiStatus").classList.add("ok");
    if(d.updatedAt)$("updatedAt").textContent=new Date(d.updatedAt).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});
    render();setTimeout(loadPremium,700)
- }catch(e){$("apiStatus").textContent="현재 시세 연결 확인 필요";setTimeout(loadPremium,700)}
+ }catch(e){$("apiStatus").textContent=document.querySelector(".v48-snapshot-note")&&/\d/.test($("priceDonHero").textContent)?"최근 저장 시세 · 새 연결 실패":"현재 시세 연결 확인 필요";setTimeout(loadPremium,700)}
  try{
    const {d}=await getStable(API.history+"?days=370","st_history_v36",7*24*60*60*1000);
    state.hist=normalize(d);render()
@@ -40,7 +40,7 @@ async function load(){
 
 async function loadPremium(){
   const intl=pg();
-  if(Number.isFinite(intl) && $("premiumIntl")){
+  if(Number.isFinite(intl) && $("premiumIntl") && !/\d/.test($("premiumKbBuy")?.textContent||"")){
     $("premiumIntl").textContent=won(intl*1000);
   }
 
