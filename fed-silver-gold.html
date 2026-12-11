@@ -42,5 +42,5 @@ const pct=n=>Number.isFinite(n)?`${n>=0?"+":""}${n.toFixed(2)}%`:"—";
 fetch("/api/longterm").then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{
  const ids=[["2004-2006","c1"],["2015-2018","c2"],["2022-2023","c3"]];
  ids.forEach(([id,el])=>{const c=d.cycles.find(x=>x.id===id);document.getElementById(el).innerHTML=c&&c.silver&&c.gold?`은 <b>${pct(c.silver.change)}</b> · 금 <b>${pct(c.gold.change)}</b>`:"데이터 부족";});
-}).catch(()=>["c1","c2","c3"].forEach(id=>document.getElementById(id).textContent="장기 데이터 연결 확인 필요"));
+}).catch(()=>["c1","c2","c3"].forEach(id=>{const el=document.getElementById(id);if(!document.querySelector(".v48-snapshot-note")||!/%/.test(el.textContent))el.textContent="장기 데이터 연결 확인 필요"}));
 </script></body></html>
