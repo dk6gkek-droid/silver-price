@@ -693,3 +693,51 @@ body.home-page{background:linear-gradient(180deg,#f7f8f9 0,#f4f6f8 420px,#f4f6f8
 .home-page .marker-highlight:before{right:0!important;left:0!important}
 @media(max-width:720px){.market-card .price-hero>.premium-soft{display:block;padding:15px}.market-card .price-hero>.premium-soft:after{right:-44px;top:-44px}}
 @media(max-width:390px){.market-card .price-hero>.premium-soft{padding:13px}.premium-hero-value{font-size:28px!important}.premium-hero-meta{font-size:11px}}
+
+
+/* V49.3 readability — typography, paragraph rhythm, and mobile tables only. */
+body{font-size:17px;line-height:1.75}
+.hero .lead{font-size:17px;line-height:1.75}
+.section p,.section li{line-height:1.78;word-break:keep-all;overflow-wrap:anywhere}
+.section p{margin:0 0 12px}
+.section p:last-child{margin-bottom:0}
+.section p strong{font-weight:800}
+.quiet-section p:not(.source){font-size:16px;line-height:1.78}
+.faq summary{line-height:1.55;word-break:keep-all;overflow-wrap:anywhere}
+.faq details p{margin:10px 0 0}
+.method-note,.source-panel,.notice,.warning{font-size:14px;line-height:1.65;overflow-wrap:anywhere}
+.source,.section p.source,.method-source,.asset-kick-note,.market-card .source-inline{font-size:13px;line-height:1.65;color:#475569;overflow-wrap:anywhere}
+.ratio-source{font-size:13px;line-height:1.65}
+.market-update-note strong{font-size:14px}
+.market-update-note p{font-size:13px;line-height:1.7;color:#475569}
+.quick-convert .cell{min-width:0}
+.quick-convert .cell span{font-size:13px;line-height:1.5;overflow-wrap:anywhere}
+.quick-convert .cell strong{overflow-wrap:anywhere}
+.formula{font-size:14px;line-height:1.65;overflow-wrap:anywhere;white-space:normal}
+.table-wrap{max-width:100%;overscroll-behavior-inline:contain}
+.table-wrap table{font-size:14px}
+.table-wrap th{font-size:13px;line-height:1.5}
+.table-wrap td{line-height:1.6}
+.table-wrap:focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.table-scroll-hint{display:none}
+@media(max-width:720px){
+  body{font-size:17px;line-height:1.75}
+  .home-page .home-hero .lead,.hero .lead{font-size:17px;line-height:1.75}
+  .section p:not(.source):not(.ratio-intro){overflow-wrap:anywhere}
+  .section h2,.section h3,.hero h1{word-break:keep-all;overflow-wrap:anywhere}
+  .section p.source,.source,.method-source,.ratio-source{font-size:13px;line-height:1.65}
+  .table-wrap.table-compact table{min-width:0;width:100%;table-layout:fixed}
+  .table-wrap.table-compact th,.table-wrap.table-compact td{padding:9px 6px;white-space:normal;word-break:normal;overflow-wrap:anywhere;line-height:1.55}
+  .table-wrap.table-compact th{font-size:13px}
+  .table-wrap.table-compact td{font-size:14px}
+  .table-wrap.table-compact th:first-child{width:34%}
+  .table-wrap.table-compact tbody td:first-child{font-weight:700;background:#f8fafc}
+  .table-wrap.table-wide table{min-width:640px}
+  .table-wrap.table-wide th,.table-wrap.table-wide td{padding:10px 12px}
+  .table-scroll-hint{display:block;font-size:13px;line-height:1.5;color:#475569;margin:10px 0 4px}
+  .read-next .chip{max-width:100%;white-space:normal;overflow-wrap:anywhere}
+}
+@media(max-width:360px){
+  .table-wrap.table-compact td{font-size:13px;padding:8px 5px}
+  .table-wrap.table-compact th{font-size:12px;padding:8px 5px}
+}
