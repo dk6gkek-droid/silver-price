@@ -20,8 +20,8 @@
     const snap=byId("snapshotText");
     const meta=byId("premiumHeroMeta");
     const label=byId("premiumHeroLabel");
-    const status=byId("apiStatus");
-    if(label)label.textContent=kbLabel.includes("예상")?"예상 은 프리미엄*":"오늘 은 프리미엄*";
+    const status=byId("premiumHeroStatus");
+    if(label)label.textContent=Number.isFinite(prem)?(kbLabel.includes("예상")?"실버바 예상 추가 비용":"실버바 고시 구매비용 차이"):"실버바 구매비용 비교";
     if(snap){
       snap.textContent=Number.isFinite(prem)?fmtPct(prem):"가격 확인 필요";
       snap.className=`value premium-hero-value ${Number.isFinite(prem)?(prem>=0?"up":"down"):""}`.trim();
@@ -29,14 +29,12 @@
     if(meta){
       if(Number.isFinite(intl)&&Number.isFinite(buy)){
         const diff=buy-intl;
-        meta.textContent=`국제가격 대비 ${diff>=0?"+":"-"}${Math.round(Math.abs(diff)).toLocaleString("ko-KR")}원`;
+        meta.textContent=`${Math.round(Math.abs(diff)).toLocaleString("ko-KR")}원 ${diff>=0?"추가":"낮음"}`;
       }else{
         meta.textContent="KB 실버바 1kg 기준 비교";
       }
     }
-    if(status){
-      if(Number.isFinite(prem)&&!status.textContent.includes("저장")&&!status.textContent.includes("실패"))status.textContent=kbLabel.includes("예상")?"공식 가격구조 기반 예상치":"KB 실버바 1kg 기준";
-    }
+    // Status is managed by the price fetcher; never overwrite it here.
     if(box){
       box.classList.toggle("estimate", kbLabel.includes("예상"));
       box.classList.toggle("positive", Number.isFinite(prem)&&prem>=0);
@@ -51,10 +49,10 @@
     if(sent&&Number.isFinite(month)&&Number.isFinite(prem)){
       const momentum=month>=5?"최근 한 달 상승폭이 큰 편입니다":month<=-5?"최근 한 달 조정폭이 큰 편입니다":month>0?"최근 한 달 완만한 상승 흐름입니다":month<0?"최근 한 달 완만한 하락 흐름입니다":"최근 한 달 큰 방향 변화는 제한적입니다";
       const kbLabel=text("premiumKbLabel");
-      const priceWord=kbLabel.includes("예상")?"KB 공식구조 예상가는":"KB 실버바 1kg 구매가는";
-      sent.textContent=`${momentum}. ${priceWord} 국제가격 환산보다 ${Math.abs(prem).toFixed(1)}% ${prem>=0?"높게":"낮게"} 표시되고 있습니다.`;
+      const priceWord=kbLabel.includes("예상")?"실버바 예상 구매가는":"KB 고시 구매가는";
+      sent.textContent=`${momentum}. ${priceWord} 비교 기준가격보다 ${Math.abs(prem).toFixed(1)}% ${prem>=0?"높게":"낮게"} 표시되고 있습니다.`;
     }
-    set("checkPremium",Number.isFinite(prem)?`국제가 대비 ${fmtPct(prem)}`:"KB 가격 확인 중");
+    set("checkPremium",Number.isFinite(prem)?`구매비용 차이 ${fmtPct(prem)}`:"KB 가격 확인 중");
   }
 
   function renderRange(){
@@ -89,12 +87,12 @@
     const vat=Number.isFinite(intl)?intl*1.10:null;
     const real=parseWon(text("premiumKbBuy"));
     set("costIntl",fmtWon(intl));set("costVat",fmtWon(vat));set("costReal",fmtWon(real));
-    set("costRealLabel",text("premiumKbLabel")||"KB 고객 구매가");
+    set("costRealLabel",text("premiumKbLabel")||"KB 구매가 비교");
     const vals=[intl,vat,real].filter(Number.isFinite);if(!vals.length)return;
     const max=Math.max(...vals)*1.03;
     [["costIntlBar",intl],["costVatBar",vat],["costRealBar",real]].forEach(([id,v])=>{const el=byId(id);if(el&&Number.isFinite(v))el.style.width=clamp(v/max*100,8,100)+"%"});
     if(Number.isFinite(real)&&Number.isFinite(intl)){
-      const extra=real-intl;set("costExtra",`${extra>=0?"국제 은 가치보다 ":"국제 은 가치보다 낮게 "}${fmtWon(Math.abs(extra))}${extra>=0?" 더 지불":""}`);
+      const extra=real-intl;set("costExtra",`비교 기준가 대비 ${fmtWon(Math.abs(extra))} ${extra>=0?"추가":"낮음"}`);
     }
   }
 

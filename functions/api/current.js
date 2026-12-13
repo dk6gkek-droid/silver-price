@@ -8,6 +8,13 @@ function jsonHeaders(ttl) {
   };
 }
 
+function normalizeQuoteTime(value) {
+  if(value==null||value==="")return null;
+  const n=typeof value==="number"||/^\d+$/.test(String(value))?Number(value):Date.parse(value);
+  const ms=n<1e12?n*1000:n;
+  return Number.isFinite(ms)&&ms>0&&ms<=Date.now()+600000?new Date(ms).toISOString():null;
+}
+
 async function fetchWithTimeout(url, options = {}, ms = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
@@ -84,17 +91,19 @@ export async function onRequestGet(context) {
       (Array.isArray(fx) ? fx.find(x => x.quote === "KRW")?.rate : undefined)
     );
 
-    if (!Number.isFinite(xagUsd)) {
+    if (!Number.isFinite(xagUsd) || xagUsd <= 0) {
       return Response.json({ error: "silver_price_missing" }, { status: 502, headers: { "Cache-Control": "no-store" } });
     }
-    if (!Number.isFinite(usdKrw)) {
+    if (!Number.isFinite(usdKrw) || usdKrw <= 0) {
       return Response.json({ error: "fx_rate_missing" }, { status: 502, headers: { "Cache-Control": "no-store" } });
     }
 
     return new Response(JSON.stringify({
       xagUsd,
       usdKrw,
-      updatedAt: silver.updatedAt || silver.timestamp || new Date().toISOString(),
+      updatedAt: normalizeQuoteTime(silver.updatedAt ?? silver.timestamp),
+      fetchedAt: new Date().toISOString(),
+      fxDate: /^\d{4}-\d{2}-\d{2}$/.test(String(fx.date??(Array.isArray(fx)?fx.find(x=>x.quote==="KRW")?.date:"")))?String(fx.date??fx.find(x=>x.quote==="KRW").date):null,
       source: { silver: "Gold API", fx: "Frankfurter" },
       cachePolicy: "1 hour"
     }), { headers: jsonHeaders(ONE_HOUR) });
