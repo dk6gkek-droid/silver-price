@@ -793,3 +793,7 @@ body{font-size:17px;line-height:1.75}
 .st-tool-links>a:hover,.st-break-even-link:hover{border-color:#7896b3}
 .st-break-even-link{display:inline-flex;align-items:center;min-height:44px;max-width:100%;margin:10px 0 0;padding:9px 13px;border:1px solid #c9d9e9;border-radius:12px;background:#edf3f9;color:#173d63;font-size:15px;font-weight:800;line-height:1.5;word-break:keep-all;overflow-wrap:anywhere}
 @media(max-width:380px){.st-tool-links{grid-template-columns:1fr}.st-tool-links>a{min-height:72px}}
+
+/* Explicit closed-state fallback for browsers without details-content styling. */
+.st-menu:not([open])>.st-nav,.st-nav-group:not([open])>.st-nav-list{display:none}
+.st-tool-links>a:only-child{grid-column:1/-1}
