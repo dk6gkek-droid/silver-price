@@ -1,5 +1,5 @@
 const API={current:"/api/current",history:"/api/history",longterm:"/api/longterm",premium:"/api/premium"};
-const state={xag:null,fx:null,hist:[],longterm:null}; const OZ=31.1034768;
+const state={xag:null,fx:null,quote:null,hist:[],longterm:null}; const OZ=31.1034768;
 const $=id=>document.getElementById(id); const won=n=>Number.isFinite(n)?Math.round(n).toLocaleString("ko-KR")+"원":"—";
 const pct=n=>Number.isFinite(n)?`${n>=0?"+":""}${n.toFixed(2)}%`:"—";
 function cls(n){return Number.isFinite(n)?(n>=0?"up":"down"):""}
@@ -18,10 +18,10 @@ async function getStable(u,key,maxAge){try{const d=await get(u);saveLocal(key,d)
 async function load(){
  try{
    const {d,stale}=await getStable(API.current,"st_current_v36",6*60*60*1000);
-   const x=Number(d.xagUsd),fx=Number(d.usdKrw);if(d.xagUsd==null||d.usdKrw==null||!Number.isFinite(x)||!Number.isFinite(fx)||x<=0||fx<=0)throw Error("invalid price");state.xag=x;state.fx=fx;
-   $("apiStatus").textContent=stale?"최근 저장 시세 · API 재연결 대기":"실제 API 데이터";
+   if(!STQuote.current(d))throw Error("invalid or outdated price");state.xag=d.xagUsd;state.fx=d.usdKrw;state.quote=d;
+   $("apiStatus").textContent=stale?"최근 저장 시세 · 연결 대기":"시세 기준값 확인";
    if(!stale)$("apiStatus").classList.add("ok");
-   if(d.updatedAt)$("updatedAt").textContent=new Date(d.updatedAt).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"});
+   $("updatedAt").textContent=STQuote.stamp(d.updatedAt);if($("fxDate"))$("fxDate").textContent=d.fxDate||"기준일 미제공";
    render();setTimeout(loadPremium,700)
  }catch(e){$("apiStatus").textContent=document.querySelector(".v48-snapshot-note")&&/\d/.test($("priceDonHero").textContent)?"최근 저장 시세 · 새 연결 실패":"현재 시세 연결 확인 필요";setTimeout(loadPremium,700)}
  try{
@@ -39,37 +39,17 @@ async function load(){
 
 
 async function loadPremium(){
-  const intl=pg();
-  if(Number.isFinite(intl) && $("premiumIntl") && !/\d/.test($("premiumKbBuy")?.textContent||"")){
-    $("premiumIntl").textContent=won(intl*1000);
-  }
-
-  try{
-    const d=await get(API.premium);
-    const buy=Number(d.customerBuy);
-    const pp=Number(d.premiumPct);
-    if(!["actual","estimate"].includes(d.mode)||!Number.isFinite(buy)||buy<=0||d.premiumPct==null||!Number.isFinite(pp)||!Number.isFinite(d.theoretical1kg)||d.theoretical1kg<=0)throw Error("invalid premium");
-    if($("premiumIntl"))$("premiumIntl").textContent=won(d.theoretical1kg);
-
-    if($("premiumKbBuy")) $("premiumKbBuy").textContent=won(buy);
-    if($("premiumPct")){
-      $("premiumPct").textContent=Number.isFinite(pp)?`+${pp.toFixed(1)}%`:"—";
-    }
-    if($("premiumKbLabel")){
-      $("premiumKbLabel").textContent=d.mode==="actual"?"KB 고객 구매가":"KB 공식구조 예상가";
-    }
-    if($("premiumSource")){
-      const dt=d.date?String(d.date).replaceAll("-","."):"";
-      $("premiumSource").textContent=d.mode==="actual"
-        ?`KB국민은행 고시 ${dt}${d.time?" "+d.time:""} · 24시간 캐시`
-        :`KB 가격조회 파싱 실패 시 공식 판매마진(19%)·부가세 구조로 계산한 예상값 · ${dt}`;
-    }
-  }catch(e){
-    if($("premiumKbBuy")&&!/\d/.test($("premiumKbBuy").textContent)) $("premiumKbBuy").textContent="가격 확인 필요";
-    if($("premiumSource")){
-      $("premiumSource").textContent=document.querySelector(".v48-snapshot-note")&&/\d/.test($("premiumKbBuy")?.textContent||"")?$("premiumSource").textContent+" · 새 데이터 연결 실패, 저장값 유지":"KB 가격 비교 데이터 연결을 확인해 주세요.";
-    }
-  }
+ try{
+  const d=STQuote.premium(await get(API.premium),state.quote),l=STQuote.labels(d);
+  const set=(id,v)=>{if($(id))$(id).textContent=v};
+  set("premiumIntl",won(d.theoretical1kg));set("premiumKbBuy",won(d.customerBuy));set("premiumPct",pct(d.premiumPct));
+  set("premiumKbLabel",l.buy);set("premiumBasisLabel",l.basis);set("costBasisLabel",l.cost);
+  set("premiumHeroLabel",l.hero);set("premiumHeroRule",l.rule);set("premiumHeroStatus",l.actual?"고시 기준":"예상 계산값");set("premiumSource",l.source);
+ }catch(e){
+  const cached=/\d/.test($("premiumKbBuy")?.textContent||"");
+  if(!cached){$("premiumKbBuy").textContent="가격 확인 불가";$("premiumHeroStatus").textContent="은행 가격 확인 불가";}
+  else{$("premiumHeroStatus").textContent="최근 저장값 · 연결 실패";$("premiumSource").textContent+=" · 새 데이터 연결 실패, 저장값 유지";}
+ }
 }
 
 function calc(){const g=pg();if(!Number.isFinite(g))return;const a=Math.max(0,Number($("amount").value||0)),u=Number($("unit").value);$("calcValue").textContent=won(g*a*u)}
