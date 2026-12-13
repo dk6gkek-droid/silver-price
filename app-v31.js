@@ -14,23 +14,23 @@ function render(){const g=pg(); if(Number.isFinite(g)){ $("priceDonHero").textCo
 function saveLocal(k,v){try{localStorage.setItem(k,JSON.stringify({t:Date.now(),v}))}catch(e){}}
 function readLocal(k,maxAge){try{const x=JSON.parse(localStorage.getItem(k)||"null");return x&&Date.now()-x.t<=maxAge?x.v:null}catch(e){return null}}
 async function get(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()}
-async function getStable(u,key,maxAge){try{const d=await get(u);saveLocal(key,d);return {d,stale:false}}catch(e){const d=readLocal(key,maxAge);if(d)return {d,stale:true};throw e}}
+async function getStable(u,key,maxAge,validate=()=>true){try{const d=await get(u);if(!validate(d))throw Error("invalid data");saveLocal(key,d);return {d,stale:false}}catch(e){const d=readLocal(key,maxAge);if(d&&validate(d))return {d,stale:true};throw e}}
 async function load(){
  try{
-   const {d,stale}=await getStable(API.current,"st_current_v36",6*60*60*1000);
+   const {d,stale}=await getStable(API.current,"st_current_v494",6*60*60*1000,STQuote.current);
    if(!STQuote.current(d))throw Error("invalid or outdated price");state.xag=d.xagUsd;state.fx=d.usdKrw;state.quote=d;
    $("apiStatus").textContent=stale?"최근 저장 시세 · 연결 대기":"시세 기준값 확인";
    if(!stale)$("apiStatus").classList.add("ok");
    $("updatedAt").textContent=STQuote.stamp(d.updatedAt);if($("fxDate"))$("fxDate").textContent=d.fxDate||"기준일 미제공";
    render();setTimeout(loadPremium,700)
- }catch(e){$("apiStatus").textContent=document.querySelector(".v48-snapshot-note")&&/\d/.test($("priceDonHero").textContent)?"최근 저장 시세 · 새 연결 실패":"현재 시세 연결 확인 필요";setTimeout(loadPremium,700)}
+ }catch(e){$("apiStatus").textContent=document.querySelector(".v48-snapshot-note")&&/\d/.test($("priceDonHero").textContent)?"최근 저장 시세 · 새 연결 실패":"현재 시세 연결 확인 필요";if(!/\d/.test($("priceDonHero").textContent))$("priceDonHero").textContent="가격 확인 불가";setTimeout(loadPremium,700)}
  try{
-   const {d}=await getStable(API.history+"?days=370","st_history_v36",7*24*60*60*1000);
-   state.hist=normalize(d);render()
+   const {d,stale}=await getStable(API.history+"?days=370","st_history_v36",7*24*60*60*1000);
+   state.hist=normalize(d);render();if($("historyStatus")&&state.hist.length)$("historyStatus").textContent=(stale?"최근 저장 일별 자료":"일별 자료")+" · 마지막 관측일 "+String(state.hist.at(-1).date).slice(0,10)
  }catch(e){}
  try{
-   const {d}=await getStable(API.longterm,"st_longterm_v36",30*24*60*60*1000);
-   state.longterm=d;renderLongterm()
+   const {d,stale}=await getStable(API.longterm,"st_longterm_v36",30*24*60*60*1000);
+   state.longterm=d;renderLongterm();if($("longtermStatus"))$("longtermStatus").textContent=(stale?"최근 저장 분석":"장기 분석")+" · 계산 기준 "+STQuote.stamp(d.generatedAt)
  }catch(e){
    document.querySelectorAll('[id^="mdd"]').forEach(x=>{if(!x.id.includes("date")&&!/%/.test(x.textContent))x.textContent="자료 확인 필요"});
    if(!/%/.test($("fedSummary").textContent))$("fedSummary").textContent="장기 데이터 연결을 확인하면 자동 계산됩니다."
