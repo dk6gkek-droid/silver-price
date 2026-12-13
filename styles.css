@@ -741,3 +741,11 @@ body{font-size:17px;line-height:1.75}
   .table-wrap.table-compact td{font-size:13px;padding:8px 5px}
   .table-wrap.table-compact th{font-size:12px;padding:8px 5px}
 }
+
+/* V49.4: visible quote status, no verbose cache preamble. */
+.v48-snapshot-note[hidden]{display:none!important}
+#premiumHeroRule{margin-top:6px;font-size:13px;line-height:1.55;color:#475569;overflow-wrap:anywhere;word-break:keep-all}
+#premiumHeroStatus{font-size:13px;line-height:1.5;color:#475569}
+#apiStatus{margin:0;font-size:13px;line-height:1.55}
+#premiumBasisLabel,#kgBasisLabel,#pbBasisLabel,#premiumKbLabel,#costRealLabel{overflow-wrap:anywhere;word-break:keep-all}
+@media(max-width:720px){.premium-copy #premiumHeroLabel{white-space:normal;overflow-wrap:anywhere}.source-inline #updatedAt{white-space:normal}.premium-grid .premium-cell{min-width:0}.premium-grid .premium-cell strong{overflow-wrap:anywhere}}
