@@ -1,4 +1,4 @@
-const API={current:"/api/current",history:"/api/history",longterm:"/api/longterm",premium:"/api/premium"};
+const API={current:"/api/current?v=494",history:"/api/history",longterm:"/api/longterm",premium:"/api/premium?v=494"};
 const state={xag:null,fx:null,quote:null,hist:[],longterm:null}; const OZ=31.1034768;
 const $=id=>document.getElementById(id); const won=n=>Number.isFinite(n)?Math.round(n).toLocaleString("ko-KR")+"원":"—";
 const pct=n=>Number.isFinite(n)?`${n>=0?"+":""}${n.toFixed(2)}%`:"—";
