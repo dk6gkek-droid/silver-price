@@ -797,3 +797,23 @@ body{font-size:17px;line-height:1.75}
 /* Explicit closed-state fallback for browsers without details-content styling. */
 .st-menu:not([open])>.st-nav,.st-nav-group:not([open])>.st-nav-list{display:none}
 .st-tool-links>a:only-child{grid-column:1/-1}
+
+
+/* V49.6: local unit calculators; shared styling without changing quote cards. */
+.st-unit-tool{padding:22px;background:#fff;min-width:0}
+.st-unit-tool h2{margin:5px 0 10px;line-height:1.35}
+.st-unit-tool .ut-fields{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:14px 0}
+.st-unit-tool label{display:flex;flex-direction:column;gap:6px;min-width:0;font-size:15px;font-weight:750;line-height:1.5;color:#334155;word-break:keep-all;overflow-wrap:anywhere}
+.st-unit-tool input,.st-unit-tool select{width:100%;min-width:0;min-height:46px;font-size:16px;font-weight:500;color:#17202a;padding:10px;border-color:#aab8c7}
+.st-unit-tool .ut-actions{display:flex;flex-wrap:wrap;gap:8px;margin:10px 0 16px}
+.st-unit-tool .ut-actions button{min-height:46px;font-size:15px;line-height:1.5;white-space:normal;overflow-wrap:anywhere}
+.st-unit-tool .ut-secondary{background:#edf3f9;color:#173d63;border:1px solid #c9d9e9}
+.st-unit-tool button:disabled{opacity:.65;cursor:not-allowed}
+.st-unit-tool :is(input,select,button):focus-visible{outline:2px solid #2563eb;outline-offset:2px}
+.st-unit-tool .ut-results{grid-template-columns:repeat(2,minmax(0,1fr));margin-bottom:12px}
+.st-unit-tool .ut-results .cell span{font-size:14px;line-height:1.5}
+.st-unit-tool .ut-results strong{display:block;margin-top:4px;font-size:20px;line-height:1.35;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.st-unit-tool .formula{margin:14px 0}
+.st-unit-tool .source{color:#475569}
+@media(max-width:720px){.st-unit-tool{padding:16px}.st-unit-tool .ut-fields{gap:10px}.st-unit-tool .ut-actions button{flex:1 1 160px}.st-unit-tool .ut-results strong{font-size:18px}}
+@media(max-width:360px){.st-unit-tool .ut-fields{grid-template-columns:1fr}.st-unit-tool .ut-results strong{font-size:16px}}
