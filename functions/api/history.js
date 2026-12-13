@@ -87,7 +87,7 @@ async function refreshRaw(symbol, env, context, freshnessSeconds) {
   return payload;
 }
 
-async function getRaw(symbol, env, context, freshnessSeconds) {
+export async function getRaw(symbol, env, context, freshnessSeconds) {
   const req = cacheReq(`raw-${symbol}-${RAW_DAYS}-v36`);
   const cached = await readCache(req);
 
