@@ -28,7 +28,7 @@ function build(kind,current,premium,longterm,history){
   if(["oz","fivehundred"].includes(kind)){set("unitPrice",won(kind==="oz"?current.xagUsd*current.usdKrw:g*500));set("unitUsd",usd(current.xagUsd));set("unitExtra",won(kind==="oz"?g:g*500*1.10));set("unitSource","Gold API · Frankfurter · 최근 저장 시세 "+stamp(current.updatedAt))}
   if(kind==="bar"){for(const m of [100,500,1000]){set("b"+m,won(g*m));set("b"+m+"v",won(g*m*1.10))}set("pbIntl",won(g*1000));set("barSource","최근 저장 시세 · "+stamp(current.updatedAt))}
   if(["kg","don","hundred"].includes(kind))set("src","최근 저장 시세 · 국제 은 "+usd(current.xagUsd)+"/oz · 환율 "+won(current.usdKrw)+" · "+stamp(current.updatedAt));
-  addNote.push("국제 은가격 기준 "+stamp(current.updatedAt)+" (최근 저장값)");
+  if(values.src)set("src",values.src+" · 환율 기준일 "+(current.fxDate||"미제공"));if(values.unitSource)set("unitSource",values.unitSource+" · 환율 기준일 "+(current.fxDate||"미제공"));if(values.barSource)set("barSource",values.barSource+" · 환율 기준일 "+(current.fxDate||"미제공"));addNote.push("국제 은가격 기준 "+stamp(current.updatedAt)+" (최근 저장값)");
  }
  if(validPremium(premium)&&["home","kg","bar"].includes(kind)){
   const actual=premium.mode==="actual",label=actual?"KB 고시 구매가":"KB 거래조건 기준 예상 구매가",sell=actual?"KB 고시 환매가":"KB 거래조건 기준 예상 환매가",basis=(actual?"KB 은행 고시":"은행 고시 미확인 · 거래조건 기준 예상값 (판매마진 19%, 부가세 10%)")+" · "+stamp(premium.quoteAt)+" · 최근 저장값";
@@ -44,11 +44,11 @@ function build(kind,current,premium,longterm,history){
   if(rows.length===3&&kind==="compare")html.vgTable=rows.join("");
   if(kind==="fed"&&Array.isArray(longterm.cycles)){for(const [cycle,id] of [["2004-2006","c1"],["2015-2018","c2"],["2022-2023","c3"]]){const v=longterm.cycles.find(x=>x.id===cycle);if(finite(v?.silver?.change)&&finite(v?.gold?.change))set(id,"은 "+pct(v.silver.change)+" · 금 "+pct(v.gold.change))}}
   if(rows.length&&kind==="home"){const m=longterm.metrics?.[20];if(m&&finite(m.silverMdd?.value)){set("checkMdd","20년 MDD "+pct(m.silverMdd.value));set("silverReturn",pct(m.silverReturn));set("goldReturn",pct(m.goldReturn));set("riskCompare","은 MDD "+pct(m.silverMdd.value)+" · 금 MDD "+pct(m.goldMdd?.value))}}
-  if(rows.length||kind==="fed"&&Object.keys(values).length)addNote.push("장기 분석 계산 기준 "+stamp(longterm.generatedAt));
+  if(rows.length||kind==="fed"&&Object.keys(values).length){set("longtermStatus","최근 저장 분석 · 계산 기준 "+stamp(longterm.generatedAt));addNote.push("장기 분석 계산 기준 "+stamp(longterm.generatedAt))}
  }
  if(kind==="home"&&validCurrent(current)&&history&&recent(history.fetchedAt,7*DAY)&&Array.isArray(history.rows)){
   const ref=timestamp(current.updatedAt),rs=history.rows.filter(r=>positive(r.__price)&&Number.isFinite(timestamp(r.__date))&&timestamp(r.__date)>=ref-365*DAY&&timestamp(r.__date)<=ref+DAY);
-  if(rs.length>=250){const nums=rs.map(r=>r.__price),low=Math.min(...nums),high=Math.max(...nums),now=current.xagUsd;if(high>low){const pos=Math.max(0,Math.min(100,(now-low)/(high-low)*100));set("rangeLow",usd(low));set("rangeNow",usd(now));set("rangeHigh",usd(high));set("rangePositionText","1년 범위의 "+Math.round(pos)+"% 지점");styles.rangeFill="width:"+pos+"%";styles.rangeDot="left:"+pos+"%";set("checkPosition","최근 1년 "+Math.round(pos)+"% 지점");set("rangeInterpret","최근 저장된 일별 은가격 범위와 현재 저장 시세의 비교입니다.");set("silverTrendRange","저가 "+usd(low)+" · 현재 "+usd(now)+" · 고가 "+usd(high));addNote.push("1년 범위: 최근 저장된 일별 가격 기준")}}
+  if(rs.length>=250){const nums=rs.map(r=>r.__price),low=Math.min(...nums),high=Math.max(...nums),now=current.xagUsd;if(high>low){const pos=Math.max(0,Math.min(100,(now-low)/(high-low)*100));set("rangeLow",usd(low));set("rangeNow",usd(now));set("rangeHigh",usd(high));set("rangePositionText","1년 범위의 "+Math.round(pos)+"% 지점");styles.rangeFill="width:"+pos+"%";styles.rangeDot="left:"+pos+"%";set("checkPosition","최근 1년 "+Math.round(pos)+"% 지점");set("rangeInterpret","최근 저장된 일별 은가격 범위와 현재 저장 시세의 비교입니다.");set("silverTrendRange","저가 "+usd(low)+" · 현재 "+usd(now)+" · 고가 "+usd(high));set("historyStatus","최근 저장 일별 자료 · 마지막 관측일 "+dateOnly(rs.map(r=>r.__date).sort().at(-1)));addNote.push("1년 범위: 최근 저장된 일별 가격 기준")}}
  }
  return {values,html,styles,addNote};
 }
