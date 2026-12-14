@@ -33,7 +33,7 @@ async function refreshFx(){
  })();
  try{return await inFlight}finally{inFlight=null}
 }
-async function fxData(){
+export async function fxData(){
  const saved=await readFx();
  if(saved&&Date.now()-Date.parse(saved.fetchedAt)<=DAY)return {...saved,state:"fresh"};
  try{return {...await refreshFx(),state:"refreshed"}}catch(e){if(saved)return {...saved,state:"stale"};throw e}
