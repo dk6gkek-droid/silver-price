@@ -125,3 +125,6 @@
 .jp-home [hidden]{display:none!important}
 @media(max-width:720px){.jp-history-tabs button{flex:1 1 calc(33.333% - 7px)}.jp-history-stats>div{padding:11px}.jp-history-stats strong{font-size:20px}.jp-history-fx{padding:11px}}
 @media(max-width:360px){.jp-history-stats strong{font-size:17px}.jp-history-table{font-size:13px}}
+
+/* JP-005: localized policy and source pages. */
+.jp-policy-body{max-width:820px;margin:12px auto 28px;padding:28px}.jp-policy-body h2:not(:first-child){margin-top:28px;padding-top:18px;border-top:1px solid #e1e7ee}.jp-policy-body p{color:#344b61}.jp-policy-note{background:#edf3f8;border-radius:10px;padding:14px}.jp-policy .jp-hero{max-width:820px;margin:auto}.jp-policy .jp-footer a{min-height:36px;display:inline-flex;align-items:center}.jp-policy-body a{overflow-wrap:anywhere}@media(max-width:720px){.jp-policy-body{padding:17px}}
