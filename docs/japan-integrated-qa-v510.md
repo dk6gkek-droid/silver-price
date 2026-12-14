@@ -1,0 +1,23 @@
+# Integrated Japanese candidate QA / V51.0 (2026-12-14)
+
+Base V50.9 cd582960711f69f42d0df04f0b831a45dde46741. main unchanged (V50.3 be1e4f1dcdfaab87f7f6c4087f277ca6b9c70e13). This is a QA candidate, not a release. No noindex removal, sitemap changes, PR merge, or production deployment.
+
+## Corrected defects
+- ja/compare-v504.js: each request owns its AbortController and timeout. Mock race reproduced original old-timer aborting the new request; corrected script aborts only the old request. Hardened response date window, date ordering, observation bounds and missing-date count consistency. Cache-busting v=510 on compare page.
+- ja/unit-tools-v505.js: abort previous quote request when retrying, explicitly notify user when selected quote has expired. Cache-busting v=510 on all 4 unit pages. No API contract change.
+
+## Executed checks (not live external data/browser)
+- 154 source assertions (14 x 11 newly added pages): Japanese lang, title, H1, description, self canonical, noindex, absence from sitemap, main link, unique IDs, label targets, local anchors, known internal Japanese paths, no GA/ads tags, viewport. All passed.
+- 11 mock-DOM unit tool assertions using repository script with patched code: 100g zero sell, zero buy rejection, blank input, recompute/reset, retry cancellation, 500g gain/zero denominator, 1kg loss/zero sell, 1oz compounded change.
+- 16 mock-DOM assertions using repository ETF/risk/asset scripts: fees, premium/discount, total loss, blanks, reset, denominator, recovery and manual asset values.
+- 18 actual repository handler executions with injected fixed synthetic XAU/XAG/FX data and mocked platform dependencies: comparison 3 periods, risk 4 periods, cycles, two fixed months, missing key, invalid query, partial coverage, upstream failure. This does not exercise real Cloudflare cache or provider HTTP requests.
+- 7 API-to-UI mock-DOM assertions with actual repository handlers/scripts: good responses and corrupted ratio, recovery, month coverage. Mock SVG DOM only, not visual rendering.
+- 1 controlled request-race scenario (before/after).
+- 12 referenced JS/CSS files fetched, nonempty; JS parsed by Function constructor. No CSS rendering test.
+- Total 219 assertions/scenarios as counted above, excluding protection comparisons. All final checks passed. Tests executed in isolated JS with mocked DOM/network/platform; no actual browser, no live upstream.
+- Main versus candidate comparison: no unrelated files. Only prior market-history export change in existing shared API; exact original recovered by removing export. Main Japanese home original recovered exactly by removing 6 additive link cards; six other existing Japanese pages blob-identical. Sitemap 29 URLs (22 Korean/7 Japanese) identical to main. New 11 pages noindex and absent from sitemap. Earlier Korean pages and ads/robots remain untouched by compare. No broad file rewrite.
+
+## Blockers and release gate
+Web opens of V50.9 preview root, ja and current-jpy plus production ja returned inaccessible; container DNS also failed on preview and github.com. No proof of deployed commit, no Access authentication performed, no live prices, no PC/mobile layout verification. Use Cloudflare Pages deployment list to confirm exact V51.0 head and Preview deployment success; use user's own Access login (no OTP or secret sharing). Check preview /ja/ and all 11 new routes; existing 7 Japanese and Korean key pages. Live API: /api/current-jpy; /api/market-history?currency=JPY&days=365 (also 30,90,1826,3652,7305); /api/gold-silver-jpy?days=1826,3652,7305 separately; /api/japan-risk?mode=risk&days=365,1826,3652,7305 separately; /api/japan-risk?mode=cycles; /api/japan-asset-comparison. Check actual coverage, source dates, missing values, correct period statistics, caches, fast switching, retries and errors. 320/375/390/430px and 1280px+ browser render checks required. Do not claim 2004 cycle or XAU availability before live response. 
+JP-008 SEO tracking; JP-009 live XAU and browser; JP-010 live quote/mobile; JP-011 dealer/tax and rights; JP-012 updated prospectus/eligibility; JP-013 historical coverage and indicator rights; JP-014 stock licensing and same-vintage MLIT 2014 workbook remain open. JP-014 four-asset automatic comparison is partial; manual values must remain labeled. GA4/AdSense Japan, policy/data rights, Production verification remain open. Prior docs preserved.
+After actual preview QA and content review, choose approved URLs only, then prepare SEO release candidate (noindex removal, sitemap, equivalent hreflang only). User explicit approval required before backup/PR merge into main. Actual deployment and search indexing separate.

@@ -1,0 +1,21 @@
+.jp-assets .jp-asset-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:16px 0}.jp-assets .jp-asset-card,.jp-assets .jp-asset-reference{min-width:0;padding:14px;border:1px solid #d8e2ec;border-radius:12px;background:#f7f9fc;overflow-wrap:anywhere}.jp-assets .jp-asset-card h3{margin-top:0}.jp-assets .jp-asset-card dl div{display:flex;flex-wrap:wrap;justify-content:space-between;gap:6px;padding:8px 0;border-top:1px solid #d8e2ec}.jp-assets dd{margin:0;font-weight:700;overflow-wrap:anywhere}.jp-assets .jp-asset-reference strong{font-size:clamp(24px,5vw,36px)}.jp-assets .formula{white-space:normal;overflow-wrap:anywhere}.jp-assets .jp-tool-fields input{width:100%}
+@media(max-width:700px){.jp-assets .jp-asset-grid{grid-template-columns:minmax(0,1fr)}}
+.jp-assets [hidden]{display:none!important}.jp-assets .jp-asset-notice,.jp-assets .jp-asset-manual{padding:12px 14px;border:1px solid #d8e2ec;border-radius:10px;margin:12px 0;background:#fff;overflow-wrap:anywhere}.jp-assets .jp-asset-manual summary{cursor:pointer;font-weight:700}.jp-assets .jp-asset-pending{padding-top:10px;border-top:1px solid #d8e2ec;color:#526477}.jp-assets .jp-asset-pending strong{color:#34475b}.jp-assets .jp-asset-link{background:none;border:0;color:#315f89;text-decoration:underline;padding:4px 0;font:inherit;cursor:pointer;white-space:normal}.jp-assets .jp-asset-link:focus-visible{outline:2px solid #315f89;outline-offset:3px}.jp-assets .jp-asset-card dd{max-width:100%}
+
+/* V51.5: four assets, distinct accents; existing grid and data IDs untouched. */
+.jp-assets .jp-asset-grid{gap:16px}
+.jp-assets .jp-asset-card{--asset-accent:#45647e;--asset-tint:#f0f5f9;background:#fff;border-color:#d8e2ec;border-top:4px solid var(--asset-accent);border-radius:16px;padding:16px;box-shadow:0 5px 18px rgba(24,43,64,.05)}
+.jp-assets .jp-asset-card:has(#gold-value){--asset-accent:#86600e;--asset-tint:#fff7e6}
+.jp-assets .jp-asset-card:has(#silver-value){--asset-accent:#45647e;--asset-tint:#eef4f9}
+.jp-assets .jp-asset-card:has(#stock-value){--asset-accent:#aa352e;--asset-tint:#fff1ee}
+.jp-assets .jp-asset-card:has(#property-value){--asset-accent:#24694e;--asset-tint:#edf7f1}
+.jp-assets .jp-asset-card h3{color:var(--asset-accent)}
+.jp-assets .jp-asset-card dt{font-size:14px;color:#48596b}
+.jp-assets .jp-asset-card dd{color:#182b40;font-variant-numeric:tabular-nums;text-align:right}
+.jp-assets .jp-asset-card dl div:has(dd[id$="-value"]){background:var(--asset-tint);border-radius:8px;padding:10px 8px}
+.jp-assets .jp-asset-card dd[id$="-value"]{font-size:clamp(19px,3vw,26px);line-height:1.4;color:var(--asset-accent)}
+.jp-assets .jp-asset-card dd[id$="-change"]{font-size:18px}
+.jp-assets .jp-asset-notice{background:#edf4fa;border-color:#c6daeb;color:#294569}
+.jp-assets .jp-asset-reference{background:#f4f8fc}
+.jp-assets #retry{background:#fff;color:#23486b;border:1px solid #adc3d6}
+@media(max-width:700px){.jp-assets .jp-asset-card{padding:14px}.jp-assets .jp-tool-actions button{flex:1 1 145px}}
