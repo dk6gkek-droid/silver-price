@@ -75,3 +75,24 @@
 }
 @media(max-width:360px){.jp-home .wrap{width:calc(100% - 20px)}.jp-brand{font-size:18px}.jp-shortcuts{grid-template-columns:1fr}.jp-example{grid-template-columns:1fr}.jp-price-card,.jp-section{padding:13px}}
 @media(prefers-reduced-motion:reduce){html:has(.jp-home){scroll-behavior:auto}}
+
+
+/* JP-003: calculator fields and results; scoped to the Japanese page. */
+.jp-shortcuts-tools{grid-template-columns:repeat(3,minmax(0,1fr))}
+.jp-tool{padding:18px;margin:18px 0;border:1px solid #d8e2ec;border-radius:15px;background:#f7f9fc;scroll-margin-top:16px;min-width:0}
+.jp-home .jp-tool h3{margin:0 0 8px;font-size:19px}
+.jp-tool-fields,.jp-tool-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.jp-tool-fields label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:700;line-height:1.55;min-width:0;color:#334a60}
+.jp-tool-fields input,.jp-tool-fields select{width:100%;min-width:0;min-height:46px;font-size:16px;padding:9px 10px;border:1px solid #aebdcc;color:#243247}
+.jp-tool-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.jp-tool-actions button{min-height:44px;font-size:15px;line-height:1.5;padding:10px 14px}
+.jp-tool-actions .jp-tool-secondary{background:#e9eff7;color:#294c70;border:1px solid #c9d8e7}
+.jp-tool-actions button:disabled{opacity:.65;cursor:not-allowed}
+.jp-tool :is(button,input,select):focus-visible{outline:2px solid #2168a1;outline-offset:2px}
+.jp-tool-result{background:#fff;border:1px solid #dce4ee;border-radius:12px;padding:13px;min-width:0}
+.jp-tool-result span{display:block;font-size:13px;color:#4b6076;line-height:1.5}
+.jp-tool-result strong{display:block;font-size:22px;font-weight:800;color:#193c5d;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.jp-home .jp-tool-source,.jp-home .jp-tool-status{font-size:13px;line-height:1.65;color:#526477;margin:8px 0}
+.jp-tool-status[data-state="error"]{color:#9b303b}
+@media(max-width:720px){.jp-shortcuts-tools{grid-template-columns:1fr}.jp-shortcuts-tools a{min-height:58px}.jp-tool{padding:13px}.jp-tool-result{padding:10px}.jp-tool-result strong{font-size:19px}.jp-tool-actions button{flex:1 1 145px}}
+@media(max-width:420px){.jp-tool-fields{grid-template-columns:1fr}.jp-tool-result strong{font-size:17px}}
