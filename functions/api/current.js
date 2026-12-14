@@ -8,14 +8,14 @@ function jsonHeaders(ttl) {
   };
 }
 
-function normalizeQuoteTime(value) {
+export function normalizeQuoteTime(value) {
   if(value==null||value==="")return null;
   const n=typeof value==="number"||/^\d+$/.test(String(value))?Number(value):Date.parse(value);
   const ms=n<1e12?n*1000:n;
   return Number.isFinite(ms)&&ms>0&&ms<=Date.now()+600000?new Date(ms).toISOString():null;
 }
 
-async function fetchWithTimeout(url, options = {}, ms = 15000) {
+export async function fetchWithTimeout(url, options = {}, ms = 15000) {
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), ms);
   try {

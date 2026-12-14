@@ -1,0 +1,130 @@
+/* JP-002: Japanese-specific layout, isolated from Korean pages. */
+.jp-home{font-family:-apple-system,BlinkMacSystemFont,"Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,"Noto Sans JP",sans-serif;font-size:16px;line-height:1.85;color:#243247;overflow-wrap:anywhere}
+.jp-home .wrap{width:min(calc(100% - 36px),960px)}
+.jp-home h1,.jp-home h2,.jp-home h3{letter-spacing:0;line-height:1.45;color:#172c43;word-break:normal;overflow-wrap:anywhere}
+.jp-home h1{font-size:clamp(28px,4.8vw,44px);margin:4px 0 9px;font-weight:850}
+.jp-home h2{font-size:clamp(21px,3vw,26px);margin:0 0 12px}
+.jp-home h3{font-size:18px;margin:22px 0 9px}
+.jp-home p{margin:0 0 12px;line-height:1.85}
+.jp-home a:focus-visible,.jp-home summary:focus-visible{outline:2px solid #2168a1;outline-offset:3px}
+.jp-skip{position:absolute;left:12px;top:-100px;background:#fff;padding:8px;z-index:100}
+.jp-skip:focus{top:8px}
+.jp-header{padding:14px 0 0;border-bottom:1px solid #dce3eb;background:rgba(255,255,255,.82)}
+.jp-header-row{display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap}
+.jp-brand{font-size:21px;font-weight:850;color:#223b55;line-height:1.4}
+.jp-brand span{font-size:14px;font-weight:700;color:#53677c;white-space:nowrap}
+.jp-language{display:flex;gap:12px;align-items:center;font-size:13px}
+.jp-language a{padding:8px 0;text-decoration:underline}
+.jp-language span{font-weight:750;color:#244c70}
+.jp-nav{display:flex;gap:6px 16px;flex-wrap:wrap;padding:10px 0 8px}
+.jp-nav a{font-size:14px;min-height:44px;display:flex;align-items:center;color:#40576d;font-weight:650}
+.jp-nav a:hover{text-decoration:underline}
+.jp-hero{padding:27px 0 16px}
+.jp-kicker{font-size:12px;letter-spacing:.09em;font-weight:800;color:#53677c}
+.jp-home .jp-lead{font-size:17px;color:#415367;margin-bottom:0}
+.jp-price-card{border:1px solid #d3dde7;padding:23px;box-shadow:0 8px 28px rgba(31,55,79,.06)}
+.jp-quote-top{display:grid;grid-template-columns:minmax(0,1.35fr) minmax(0,1fr);gap:12px}
+.jp-primary{background:#eef3f8;border-radius:15px;padding:19px;min-width:0}
+.jp-primary>span{font-size:15px;color:#40566f;font-weight:750}
+.jp-price{font-size:clamp(31px,6vw,54px);font-weight:850;line-height:1.25;letter-spacing:-.035em;font-variant-numeric:tabular-nums;overflow-wrap:anywhere;margin:6px 0}
+.jp-primary p,.jp-quote-note p{font-size:13px;color:#465a70;margin:0}
+.jp-quote-note{border:1px solid #e0e6ed;border-radius:15px;padding:16px;display:flex;flex-direction:column;justify-content:center;gap:9px;min-width:0}
+.jp-status{font-size:14px;font-weight:750;color:#37546f}
+.jp-status[data-state="saved"]{color:#86521e}
+.jp-status[data-state="error"]{color:#9b303b}
+.jp-quote-note a{font-size:13px;text-decoration:underline;color:#28567e}
+.jp-weight-grid{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:9px}
+.jp-weight{background:#f5f7fa;border-radius:12px;padding:12px;min-width:0}
+.jp-weight span,.jp-quote-meta span,.jp-purity-grid span,.jp-example span{display:block;font-size:13px;color:#4b6076;font-weight:650}
+.jp-weight strong,.jp-quote-meta strong,.jp-purity-grid strong,.jp-example strong{display:block;font-size:19px;line-height:1.5;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.jp-quote-meta{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:17px 0 9px}
+.jp-home .jp-source{font-size:13px;line-height:1.65;color:#526477;margin:6px 0}
+.jp-shortcuts{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:14px 0 0}
+.jp-shortcuts a{display:block;border:1px solid #d6e0eb;border-radius:14px;background:#fff;padding:13px 16px;min-height:76px}
+.jp-shortcuts strong,.jp-shortcuts span{display:block}
+.jp-shortcuts strong{font-size:16px;color:#264d72}
+.jp-shortcuts span{font-size:13px;color:#51667b}
+.jp-section{padding:23px;scroll-margin-top:15px}
+.jp-section .formula{font-size:15px;line-height:1.8;color:#26425e;background:#eef3f8;border:0;border-radius:12px;padding:13px;margin:12px 0;white-space:normal;overflow-wrap:anywhere}
+.jp-purity-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:8px;margin:12px 0}
+.jp-purity-grid>div,.jp-example>div{padding:12px;background:#f1f5f9;border-radius:12px;min-width:0}
+.jp-example{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin:14px 0}
+.jp-example>div:last-child{background:#e8eff7}
+.jp-faq details{border-top:1px solid #e1e7ee;padding:12px 0}
+.jp-faq summary{font-weight:750;cursor:pointer;line-height:1.6}
+.jp-faq details p{margin:9px 0 0}
+.jp-section a,.jp-footer a{text-decoration:underline;text-underline-offset:3px}
+.jp-footer{font-size:13px;line-height:1.75}
+.jp-footer p{margin:8px 0}
+.jp-footer .footer-links{display:flex;flex-wrap:wrap;gap:10px 15px}
+@media(max-width:720px){
+.jp-home .wrap{width:calc(100% - 28px)}
+.jp-nav{gap:0 13px;padding:6px 0}
+.jp-nav a{font-size:13px}
+.jp-hero{padding:22px 0 14px}
+.jp-home .jp-lead{font-size:16px}
+.jp-price-card,.jp-section{padding:16px;border-radius:16px}
+.jp-quote-top{grid-template-columns:1fr}
+.jp-primary{padding:16px}
+.jp-quote-note{padding:12px;gap:5px}
+.jp-weight-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.jp-purity-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
+.jp-weight strong,.jp-quote-meta strong,.jp-example strong{font-size:17px}
+.jp-shortcuts a{padding:12px}
+.jp-home .jp-section h3{font-size:17px}
+}
+@media(max-width:360px){.jp-home .wrap{width:calc(100% - 20px)}.jp-brand{font-size:18px}.jp-shortcuts{grid-template-columns:1fr}.jp-example{grid-template-columns:1fr}.jp-price-card,.jp-section{padding:13px}}
+@media(prefers-reduced-motion:reduce){html:has(.jp-home){scroll-behavior:auto}}
+
+
+/* JP-003: calculator fields and results; scoped to the Japanese page. */
+.jp-shortcuts-tools{grid-template-columns:repeat(3,minmax(0,1fr))}
+.jp-tool{padding:18px;margin:18px 0;border:1px solid #d8e2ec;border-radius:15px;background:#f7f9fc;scroll-margin-top:16px;min-width:0}
+.jp-home .jp-tool h3{margin:0 0 8px;font-size:19px}
+.jp-tool-fields,.jp-tool-results{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px}
+.jp-tool-fields label{display:flex;flex-direction:column;gap:5px;font-size:14px;font-weight:700;line-height:1.55;min-width:0;color:#334a60}
+.jp-tool-fields input,.jp-tool-fields select{width:100%;min-width:0;min-height:46px;font-size:16px;padding:9px 10px;border:1px solid #aebdcc;color:#243247}
+.jp-tool-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}
+.jp-tool-actions button{min-height:44px;font-size:15px;line-height:1.5;padding:10px 14px}
+.jp-tool-actions .jp-tool-secondary{background:#e9eff7;color:#294c70;border:1px solid #c9d8e7}
+.jp-tool-actions button:disabled{opacity:.65;cursor:not-allowed}
+.jp-tool :is(button,input,select):focus-visible{outline:2px solid #2168a1;outline-offset:2px}
+.jp-tool-result{background:#fff;border:1px solid #dce4ee;border-radius:12px;padding:13px;min-width:0}
+.jp-tool-result span{display:block;font-size:13px;color:#4b6076;line-height:1.5}
+.jp-tool-result strong{display:block;font-size:22px;font-weight:800;color:#193c5d;line-height:1.4;overflow-wrap:anywhere;font-variant-numeric:tabular-nums}
+.jp-home .jp-tool-source,.jp-home .jp-tool-status{font-size:13px;line-height:1.65;color:#526477;margin:8px 0}
+.jp-tool-status[data-state="error"]{color:#9b303b}
+@media(max-width:720px){.jp-shortcuts-tools{grid-template-columns:1fr}.jp-shortcuts-tools a{min-height:58px}.jp-tool{padding:13px}.jp-tool-result{padding:10px}.jp-tool-result strong{font-size:19px}.jp-tool-actions button{flex:1 1 145px}}
+@media(max-width:420px){.jp-tool-fields{grid-template-columns:1fr}.jp-tool-result strong{font-size:17px}}
+
+
+/* JP-004: local currency history and dated FX analysis. */
+.jp-history{min-width:0}
+.jp-history-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}
+.jp-history-tabs button{flex:1 1 85px;min-height:44px;padding:8px 12px;font-size:14px;line-height:1.4;color:#38516b;background:#eef3f8;border:1px solid #d5e0eb;border-radius:10px}
+.jp-history-tabs button[aria-pressed="true"]{color:#fff;background:#345675;border-color:#345675}
+.jp-history-tabs button:focus-visible,.jp-history-retry:focus-visible{outline:2px solid #2168a1;outline-offset:3px}
+.jp-home .jp-history-status{font-size:14px;font-weight:700;color:#465d74;margin:10px 0}
+.jp-history-status[data-state="partial"],.jp-history-status[data-state="error"]{color:#8c481d}
+.jp-home .jp-history-range{font-size:14px;color:#42566c;margin:8px 0;font-variant-numeric:tabular-nums}
+.jp-history-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.jp-history-stats>div{background:#eef3f8;padding:14px;border-radius:12px;min-width:0}
+.jp-history-stats span{display:block;font-size:13px;color:#4b6076;line-height:1.55}
+.jp-history-stats strong{display:block;font-size:24px;line-height:1.4;color:#264965;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.jp-chart-wrap{border:1px solid #dce4ed;background:#fff;border-radius:12px;padding:6px;margin:14px 0 8px;min-width:0}
+.jp-chart-wrap svg{display:block;width:100%;height:auto;font-family:inherit}
+.jp-history-table{margin:12px 0}
+.jp-history-table summary{cursor:pointer;font-size:14px;font-weight:700;color:#345675}
+.jp-history-table table{min-width:0;width:100%;table-layout:fixed;margin:9px 0;font-size:14px}
+.jp-history-table th,.jp-history-table td{padding:9px 6px;overflow-wrap:anywhere}
+.jp-history-table th:last-child,.jp-history-table td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.jp-history-retry{min-height:44px;font-size:14px}
+.jp-history-fx{padding:14px;margin:14px 0;border:1px solid #d8e2ec;background:#f7f9fc;border-radius:14px}
+.jp-home .jp-history-fx h3{margin:0 0 8px}
+.jp-home .jp-history-fx [id="jpFxExplain"]{font-size:15px;line-height:1.75}
+.jp-home [hidden]{display:none!important}
+@media(max-width:720px){.jp-history-tabs button{flex:1 1 calc(33.333% - 7px)}.jp-history-stats>div{padding:11px}.jp-history-stats strong{font-size:20px}.jp-history-fx{padding:11px}}
+@media(max-width:360px){.jp-history-stats strong{font-size:17px}.jp-history-table{font-size:13px}}
+
+/* JP-005: localized policy and source pages. */
+.jp-policy-body{max-width:820px;margin:12px auto 28px;padding:28px}.jp-policy-body h2:not(:first-child){margin-top:28px;padding-top:18px;border-top:1px solid #e1e7ee}.jp-policy-body p{color:#344b61}.jp-policy-note{background:#edf3f8;border-radius:10px;padding:14px}.jp-policy .jp-hero{max-width:820px;margin:auto}.jp-policy .jp-footer a{min-height:36px;display:inline-flex;align-items:center}.jp-policy-body a{overflow-wrap:anywhere}@media(max-width:720px){.jp-policy-body{padding:17px}}
