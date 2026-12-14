@@ -17,6 +17,8 @@ function validate(d,days,now=Date.now()){
  if(![p.observations,p.metalObservations,p.missingFx,p.maxGapDays].every(v=>Number.isInteger(v)&&v>=0)||p.observations<a.length||p.metalObservations!==p.observations+p.missingFx||typeof p.complete!=="boolean")throw Error("invalid coverage");
  if(a.some((v,i)=>!date(v.date)||!num(v.perGram)||v.perGram<=0||(i&&v.date<=a[i-1].date))||a[0].date!==p.actualFrom||a.at(-1).date!==p.actualTo||(days<=370&&a.length!==p.observations))throw Error("invalid chart");
  if(![s.observedReturnPct,s.observedMddPct,x.usdChangePct,x.fxChangePct,x.localChangePct].every(num)||s.observedReturnPct<=-100||s.observedMddPct>0||s.observedMddPct< -100||s.peakDate<p.actualFrom||s.troughDate>p.actualTo||s.peakDate>s.troughDate||x.from<p.actualFrom||x.to!==p.actualTo||x.from>=x.to||x.usdChangePct<=-100||x.fxChangePct<=-100||x.localChangePct<=-100)throw Error("invalid statistics");
+ const observed=(a.at(-1).perGram/a[0].perGram-1)*100;
+ if(Math.abs(observed-s.observedReturnPct)>1e-4)throw Error("inconsistent observed return");
  const compound=((1+x.usdChangePct/100)*(1+x.fxChangePct/100)-1)*100;
  if(Math.abs(compound-x.localChangePct)>1e-5)throw Error("invalid FX analysis");
  const complete=p.complete&&distance(p.requestedFrom,p.actualFrom)<=7&&distance(p.actualTo,p.requestedTo)<=7&&distance(p.actualFrom,p.actualTo)>=days-15&&p.observations>=Math.max(2,Math.floor(days*.55))&&p.maxGapDays<=14;
@@ -77,6 +79,7 @@ function freshness(d){
  if(typeof a.metalFetchedAt==="string"&&Number.isFinite(Date.parse(a.metalFetchedAt)))parts.push("銀原資料の取得日 "+a.metalFetchedAt.slice(0,10)+"（UTC）");
  if(typeof a.fxFetchedAt==="string"&&Number.isFinite(Date.parse(a.fxFetchedAt)))parts.push("為替原資料の取得日 "+a.fxFetchedAt.slice(0,10)+"（UTC）");
  if(a.metal==="stale"||a.fx==="stale")parts.push("保存資料を使用");
+ if(Date.now()-Date.parse(d.period.actualTo)>7*DAY)parts.push("最新の観測日が7日以上前です");
  return parts.join(" ／ ")||"原資料の取得時刻は確認できません。";
 }
 function render(result){
@@ -93,7 +96,7 @@ function render(result){
  const rows=$("jpHistoryRows");rows.replaceChildren();
  for(const v of d.points.slice(-8).reverse()){const tr=document.createElement("tr"),a=document.createElement("td"),b=document.createElement("td");a.textContent=v.date;b.textContent=yen(v.perGram);tr.append(a,b);rows.append(tr)}
  $("jpHistoryBody").hidden=false;draw(d);displayed=d;
- const stale=d.dataStatus?.metal==="stale"||d.dataStatus?.fx==="stale";
+ const stale=d.dataStatus?.metal==="stale"||d.dataStatus?.fx==="stale"||Date.now()-Date.parse(p.actualTo)>7*DAY;
  put("jpFxStatus",stale?"保存資料による直近の比較":"取得資料による直近の比較");
  put("jpFxRange","比較した観測日（UTC）："+dates(x.from,x.to));
  put("jpFxMetal",pct(x.usdChangePct));put("jpFxRate",pct(x.fxChangePct));put("jpFxLocal",pct(x.localChangePct));put("jpFxExplain",explanation(x));
