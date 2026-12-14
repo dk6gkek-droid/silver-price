@@ -25,6 +25,7 @@ function render(d){
 async function load(){
  try{const res=await fetch("/api/current-jpy",{headers:{Accept:"application/json"}});if(!res.ok)throw Error();const d=await res.json();render(d);root.STJapanCurrent=d}
  catch{for(const id of ["jp100","jp500","jpKg","jpOz","jpUsd","jpFx"])$(id).textContent="—";$("jpG").textContent="取得できません";$("jpStatus").textContent="参考価格を取得できません";$("jpStatus").dataset.state="error";$("jpTime").textContent="有効な価格データがありません。時間をおいて再度ご確認ください。";root.STJapanCurrent=null}
+ finally{root.dispatchEvent(new Event("st-japan-quote"))}
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load);else load();
 })(typeof window!=="undefined"?window:globalThis);
