@@ -152,3 +152,8 @@ body.jp-home{background:#f4f7fb;color:#243247}
 .jp-home .jp-source,.jp-home .jp-tool-source{color:#48596b}
 .jp-home :is(main input,main select,main button,main a):focus-visible{outline:2px solid #245b89;outline-offset:3px}
 @media(max-width:720px){.jp-home .jp-hero{padding:18px 15px;margin:12px 0}}
+
+
+/* V51.6: Japanese-native type fallback and source-note readability. */
+.jp-home{font-family:"Hiragino Sans","Hiragino Kaku Gothic ProN","Yu Gothic",Meiryo,"Noto Sans JP","Noto Sans CJK JP",-apple-system,BlinkMacSystemFont,sans-serif}
+.jp-home .jp-source{font-size:14px;line-height:1.75}
