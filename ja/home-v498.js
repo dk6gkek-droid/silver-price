@@ -13,7 +13,7 @@ function valid(d,now=Date.now()){
 const yen=(n,digits=0)=>new Intl.NumberFormat("ja-JP",{style:"currency",currency:"JPY",minimumFractionDigits:digits,maximumFractionDigits:digits}).format(n);
 function view(d,now=Date.now()){
  if(!valid(d,now))throw Error("invalid JPY quote");
- return {jpG:yen(d.jpyPerGram,2),jp100:yen(d.jpyPerGram*100),jp500:yen(d.jpyPerGram*500),jpKg:yen(d.jpyPerGram*1000),jpOz:yen(d.jpyPerGram*OZ),jpUsd:"$"+d.xagUsd.toFixed(2),jpFx:d.usdJpy.toFixed(2)+"円",jpTime:"銀価格の基準時刻："+new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",year:"numeric",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(d.updatedAt))+"（日本時間）／ 為替の基準日："+d.fxDate,jpStatus:d.status==="saved"?"保存された参考価格":"円換算参考価格",state:d.status==="saved"?"saved":"reference"}
+ return {jpG:yen(d.jpyPerGram,2),jp100:yen(d.jpyPerGram*100),jp500:yen(d.jpyPerGram*500),jpKg:yen(d.jpyPerGram*1000),jpOz:yen(d.jpyPerGram*OZ),jpUsd:"$"+d.xagUsd.toFixed(2),jpFx:d.usdJpy.toFixed(2)+"円",jpTime:"銀価格の基準時刻："+new Intl.DateTimeFormat("ja-JP",{timeZone:"Asia/Tokyo",year:"numeric",month:"numeric",day:"numeric",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(new Date(d.updatedAt))+"（日本時間）／ 為替の基準日："+d.fxDate,jpStatus:d.status==="saved"?"保存された参考価格":now-time(d.updatedAt)>DAY?"直近の取得済み参考価格":"円換算参考価格",state:d.status==="saved"||now-time(d.updatedAt)>DAY?"saved":"reference"}
 }
 root.STJapanQuote={valid,view};
 if(typeof document==="undefined")return;
@@ -23,9 +23,10 @@ function render(d){
  $("jpStatus").dataset.state=a.state;
 }
 async function load(){
- try{const res=await fetch("/api/current-jpy",{headers:{Accept:"application/json"}});if(!res.ok)throw Error();const d=await res.json();render(d);root.STJapanCurrent=d}
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),25000);
+ try{const res=await fetch("/api/current-jpy",{signal:controller.signal,headers:{Accept:"application/json"}});if(!res.ok)throw Error();const d=await res.json();render(d);root.STJapanCurrent=d}
  catch{for(const id of ["jp100","jp500","jpKg","jpOz","jpUsd","jpFx"])$(id).textContent="—";$("jpG").textContent="取得できません";$("jpStatus").textContent="参考価格を取得できません";$("jpStatus").dataset.state="error";$("jpTime").textContent="有効な価格データがありません。時間をおいて再度ご確認ください。";root.STJapanCurrent=null}
- finally{root.dispatchEvent(new Event("st-japan-quote"))}
+ finally{clearTimeout(timer);root.dispatchEvent(new Event("st-japan-quote"))}
 }
 if(document.readyState==="loading")document.addEventListener("DOMContentLoaded",load);else load();
 })(typeof window!=="undefined"?window:globalThis);
