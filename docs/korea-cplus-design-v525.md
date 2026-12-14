@@ -1,0 +1,10 @@
+# V52.5 — 한국판 C+ 디자인 개선 (2026-12-15 KST)
+사용자가 C+ 제작을 명시 승인. V52.4 8f5c6167d2cd96a04782790ce95e71b9f0bfcf09 누적, main V51.8 157056a958df4884ca80f2de351ba839e800d99a 보호. 한국 우선, 일본 변경 없음. 본 단계는 독립 디자인 시안이며 실제 운영 적용/merge/deploy 승인 아님.
+## 산출물 및 디자인
+대화 첨부 SilverToday_V525_PREVIEW/SilverToday_Cplus.html, self-contained 644939 bytes, SHA256 83aeedee10f71e27914dab1c86aa5e00b19ed24747b87a59e1dbb3dbf21f9a33. 1320px max layout, C의 좌측 가격+우측 기획, B의 black/white/gold 헤더, A/C 기존 자산 아이콘을 PC 64→83px, 모바일 55→71px 확대. 은 1돈 주요 가격 크게(PC 53px까지, mobile 42px), 1kg/100g/500g 유지. 배너 3종 수동 전환 및 개별 실제 기존 콘텐츠 링크. 동일한 카드 반복 대신 메인+비대칭 편집 그리드, 연도별 실제 기존 4자산 비교 막대, 준비 중 신규 3개 콘텐츠(비활성), guide/정책/일본어 링크.
+생성 이미지: 1536x1024 3x2 컨셉 시트에서 6개 패널 WebP crop, embedded data URIs. 실제 장소/기관/금속을 촬영한 사진 아님; 모든 사진형 시각물에 AI 연출 이미지 라벨 및 푸터 안내. BTC는 기존 개념 일러스트. 향후 실제 사진 활용 시 출처/권리 확인 필요. 사용자 제공 NOL/아정당/무신사 참고, 직접 복제 없음. 기존 디자인 배너보다 모바일 compact overlay.
+데이터는 V52.4 수신 표본 2026-12-14 23:22 KST 그대로, 가정 1450원/USD 및 국제 환산 표시, 실시간 아님. HG 단위 미확정, 환산 금지. 비교 2014 대표평균→2026 상반기 대표평균 기존 게시값 삼성8.66억/은5.78억/금5.21억/압구정4.36억, 가격 변화만, 배당/임대/세금/비용 제외, 아파트 거래4건, 데이터 권리 미해결. 실제 투자수익으로 표현 금지.
+## 검수
+Chromium Playwright set_content, 1440x1000,1280x900,768x1024,390x844,360x800,320x720 6/6 pass: document width<=viewport, 3개 배너 전환 및 이전 버튼, JS pageerror 0, 중복 ID 0, 깨진 로컬 앵커 0, 이미지 로드 오류 0, 초기 외부 HTTP 요청 0. first price bottom 292~380px(각 viewport 내). PC 1440 및 mobile390 전체/첫 화면 캡처, 첫 화면 육안 확인. noindex,nofollow, 광고/GA4/API 미호출. 기존 운영 콘텐츠/동적 ID/광고/API와 통합 및 실기기/접근성 전체 검수/HTTP 링크 응답은 아직 미실시. 이 검수는 독립 시안에 한함.
+## 다음
+V52.5 C+ 독립 시안 제작 완료, 사용자 최종 시각 확인 필요. V52.6 공통 시세 및 통계 엔진은 이후 승인 범위. V52.0 신규 history 실제 단위/기간/품질/권리 개발 중 병행, 사용자 7/7 quote HTTP200 및 XAU raw6370 history HTTP200만 확정. 기존 KR22/JP18 40페이지, sitemap29, 11 JP noindex, 광고/SEO/기능/GA4 및 기존 일본 미완료 검수/권리/색인 보존. 실제 production 배포 상태 미확인. 이전 V51.9~V52.4 기록 누적. 이 브랜치에는 문서만 저장; HTML과 QA는 대화 첨부. main 자동 병합 금지.
