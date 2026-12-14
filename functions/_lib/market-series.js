@@ -16,7 +16,7 @@ export function normalizeMetal(rows){
  for(const r of Array.isArray(rows)?rows:[]){
   const date=dayKey(r.day??r.date??r.timestamp??r.time??r.__date);
   // Only daily average data; do not silently substitute daily high.
-  const p=Number(r.avg_price??r.price);
+  const p=Number(r.avg_price);
   if(!date||!positive(p))continue;
   if(map.has(date)&&map.get(date)!==p)conflicts.add(date);
   else map.set(date,p);
