@@ -1,0 +1,13 @@
+/* V51.8: dealer comparison, readable cost example. */
+.jp-dealer .jp-dealer-grid{display:grid;gap:12px;margin:14px 0}
+.jp-dealer .jp-dealer-card{border:1px solid #d3e1ed;border-left:4px solid #567b99;border-radius:12px;padding:16px;background:#f8fbfd;min-width:0}
+.jp-dealer .jp-dealer-card h3{margin:4px 0 8px;font-size:18px}
+.jp-dealer .jp-dealer-card .jp-dealer-type{font-size:14px;font-weight:750;color:#245b89;margin:0}
+.jp-dealer .jp-dealer-example{background:#edf4fa;border:1px solid #c6d9e9;border-radius:14px;padding:16px;margin:14px 0}
+.jp-dealer .jp-dealer-example h3{margin:0 0 12px}
+.jp-dealer .jp-dealer-example dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin:0}
+.jp-dealer .jp-dealer-example dl>div{background:#fff;border-radius:9px;padding:12px;min-width:0}
+.jp-dealer .jp-dealer-example dt,.jp-dealer .jp-dealer-example small{font-size:14px;color:#48596b;line-height:1.65}
+.jp-dealer .jp-dealer-example dd{margin:3px 0;font-size:clamp(21px,3vw,26px);font-weight:800;font-variant-numeric:tabular-nums;color:#18354e;overflow-wrap:anywhere}
+.jp-dealer .jp-dealer-tax li{margin:8px 0}
+@media(max-width:420px){.jp-dealer .jp-dealer-example dl{grid-template-columns:minmax(0,1fr)}.jp-dealer .jp-dealer-card,.jp-dealer .jp-dealer-example{padding:12px}}
