@@ -4,8 +4,8 @@ const valid=(d,days)=>{
  if(!d||d.version!=="v504"||d.currency!=="JPY"||d.unit!=="per gram"||!Array.isArray(d.points)||d.points.length<2||d.points.length>250)return false;
  const p=d.period,a=d.points,first=a[0],last=a.at(-1),r=d.ratio,c=d.coverage,now=Date.now(),generated=Date.parse(d.generatedAt);
  if(!p||!r||!c||!Number.isFinite(generated)||generated>now+600000||now-generated>2*DAY)return false;
- if(![p.requestedFrom,p.requestedTo,p.actualFrom,p.actualTo].every(validDate)||Math.round((Date.parse(p.requestedTo)-Date.parse(p.requestedFrom))/DAY)+1!==days||p.actualFrom!==first.date||p.actualTo!==last.date||p.actualFrom<p.requestedFrom||p.actualTo>p.requestedTo||typeof p.complete!=="boolean")return false;
- if(![c.goldDays,c.silverDays,c.matchedDays,c.missingGold,c.missingFx,p.observations,p.maxGapDays].every(x=>Number.isInteger(x)&&x>=0)||c.matchedDays!==p.observations||c.matchedDays<a.length||c.matchedDays>Math.min(c.goldDays,c.silverDays)||p.observations>days||c.missingGold>c.silverDays||c.missingFx>c.silverDays)return false;
+ if(![p.requestedFrom,p.requestedTo,p.actualFrom,p.actualTo].every(validDate)||Math.round((Date.parse(p.requestedTo)-Date.parse(p.requestedFrom))/DAY)+1!==days||p.actualFrom!==first.date||p.actualTo!==last.date||p.actualFrom<p.requestedFrom||p.actualTo>p.requestedTo||p.actualFrom>=p.actualTo||Date.parse(p.requestedTo)>now||now-Date.parse(p.requestedTo)>4*DAY||typeof p.complete!=="boolean")return false;
+ if(![c.goldDays,c.silverDays,c.matchedDays,c.missingGold,c.missingFx,p.observations,p.maxGapDays].every(x=>Number.isInteger(x)&&x>=0)||c.matchedDays!==p.observations||c.matchedDays<a.length||c.matchedDays>Math.min(c.goldDays,c.silverDays)||p.observations>days||c.missingGold>c.silverDays||c.missingFx>c.silverDays||c.silverDays>days||c.goldDays>days||p.maxGapDays<1||p.observations>(Date.parse(p.actualTo)-Date.parse(p.actualFrom))/DAY+1||c.silverDays-c.matchedDays<Math.max(c.missingGold,c.missingFx)||c.silverDays-c.matchedDays>c.missingGold+c.missingFx)return false;
  const complete=(Date.parse(first.date)-Date.parse(p.requestedFrom))/DAY<=7&&(Date.parse(p.requestedTo)-Date.parse(last.date))/DAY<=7&&(Date.parse(last.date)-Date.parse(first.date))/DAY>=days-15&&p.observations>=Math.max(2,Math.floor(days*.55))&&p.maxGapDays<=14;
  if(complete!==p.complete)return false;
  for(let i=0;i<a.length;i++){const q=a[i];if(!validDate(q.date)||(i&&q.date<=a[i-1].date)||![q.goldJpy,q.silverJpy,q.goldIndex,q.silverIndex,q.ratio].every(positive)||!near(q.goldIndex,q.goldJpy/first.goldJpy*100)||!near(q.silverIndex,q.silverJpy/first.silverJpy*100)||!near(q.ratio,q.goldJpy/q.silverJpy))return false}
@@ -35,11 +35,11 @@ function render(d){
 }
 let seq=0,ctrl=null,selected=7305;const memo=new Map();
 async function load(days,force=false){
- selected=days;const serial=++seq;ctrl?.abort();ctrl=new AbortController();
+ selected=days;const serial=++seq;ctrl?.abort();const requestCtrl=new AbortController();ctrl=requestCtrl;
  for(const b of document.querySelectorAll("[data-compare-days]"))b.setAttribute("aria-pressed",String(Number(b.dataset.compareDays)===days));
  $("cmpBody").hidden=true;$("cmpRatioBody").hidden=true;$("cmpRetry").hidden=true;$("cmpStatus").textContent="データを確認中です。";
- const cached=memo.get(days),timer=setTimeout(()=>ctrl?.abort(),40000);
- try{let d;if(!force&&cached&&Date.now()-cached.t<300000)d=cached.d;else{const res=await fetch("/api/gold-silver-jpy?days="+days,{signal:ctrl.signal,cache:force?"reload":"default"});if(!res.ok)throw Error("HTTP "+res.status);d=await res.json()}
+ const cached=memo.get(days),timer=setTimeout(()=>requestCtrl.abort(),40000);
+ try{let d;if(!force&&cached&&Date.now()-cached.t<300000)d=cached.d;else{const res=await fetch("/api/gold-silver-jpy?days="+days,{signal:requestCtrl.signal,cache:force?"reload":"default"});if(!res.ok)throw Error("HTTP "+res.status);d=await res.json()}
  if(serial!==seq)return;if(!valid(d,days))throw Error("invalid data");memo.set(days,{d,t:Date.now()});render(d)
  }catch(e){if(serial!==seq)return;$("cmpBody").hidden=true;$("cmpRatioBody").hidden=true;$("cmpStatus").textContent="比較データを取得できませんでした。しばらくしてから再取得してください。";$("cmpRetry").hidden=false}finally{clearTimeout(timer)}
 }
