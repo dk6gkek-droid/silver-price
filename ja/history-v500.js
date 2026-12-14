@@ -97,7 +97,7 @@ function render(result){
  for(const v of d.points.slice(-8).reverse()){const tr=document.createElement("tr"),a=document.createElement("td"),b=document.createElement("td");a.textContent=v.date;b.textContent=yen(v.perGram);tr.append(a,b);rows.append(tr)}
  $("jpHistoryBody").hidden=false;draw(d);displayed=d;
  const stale=d.dataStatus?.metal==="stale"||d.dataStatus?.fx==="stale"||Date.now()-Date.parse(p.actualTo)>7*DAY;
- put("jpFxStatus",stale?"保存資料による直近の比較":"取得資料による直近の比較");
+ put("jpFxStatus",stale?"保存資料または以前の観測値による比較":"取得資料による直近の比較");
  put("jpFxRange","比較した観測日（UTC）："+dates(x.from,x.to));
  put("jpFxMetal",pct(x.usdChangePct));put("jpFxRate",pct(x.fxChangePct));put("jpFxLocal",pct(x.localChangePct));put("jpFxExplain",explanation(x));
  $("jpFxBody").hidden=false;$("jpHistoryRetry").hidden=true;
