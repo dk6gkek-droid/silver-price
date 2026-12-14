@@ -128,3 +128,27 @@
 
 /* JP-005: localized policy and source pages. */
 .jp-policy-body{max-width:820px;margin:12px auto 28px;padding:28px}.jp-policy-body h2:not(:first-child){margin-top:28px;padding-top:18px;border-top:1px solid #e1e7ee}.jp-policy-body p{color:#344b61}.jp-policy-note{background:#edf3f8;border-radius:10px;padding:14px}.jp-policy .jp-hero{max-width:820px;margin:auto}.jp-policy .jp-footer a{min-height:36px;display:inline-flex;align-items:center}.jp-policy-body a{overflow-wrap:anywhere}@media(max-width:720px){.jp-policy-body{padding:17px}}
+
+
+/* V51.5: Japan readability; preserve localized layout and states. */
+body.jp-home{background:#f4f7fb;color:#243247}
+.jp-home .jp-hero{background:linear-gradient(120deg,#fff 45%,#edf4fa);border:1px solid #d5e2ee;border-radius:18px;padding:24px;margin:16px 0}
+.jp-home .jp-kicker{color:#245b89}
+.jp-home .jp-lead,.jp-home .jp-section p:not(.jp-source):not(.jp-tool-status):not(.jp-history-status):not(.jp-status){color:#344458}
+.jp-home .jp-primary{background:#e8f1f9;border:1px solid #b8cde0}
+.jp-home .jp-primary .jp-price{color:#193b5b}
+.jp-home .jp-weight{background:#f0f5fa;border:1px solid #d8e4ef}
+.jp-home .jp-shortcuts a{border-color:#c5d9ea;background:#f7fbff}
+.jp-home .jp-section a,.jp-home .jp-footer a{color:#245b89}
+.jp-home .jp-tool{background:#f1f6fa}
+.jp-home .jp-tool-result{border-color:#bcd1e3}
+.jp-home .jp-tool-actions button:not(.jp-tool-secondary):not([type="reset"]){background:#23486b;color:#fff}
+.jp-home .jp-tool-actions :is(.jp-tool-secondary,[type="reset"]){background:#fff;color:#23486b;border:1px solid #adc3d6}
+.jp-home .jp-history-tabs button[aria-pressed="true"]{background:#23486b;color:#fff}
+.jp-home .jp-history-stats>div{background:#edf4fa;border:1px solid #d5e3ee}
+.jp-home .jp-history-table th,.jp-home .jp-section .table-wrap th{background:#e9f1f8;color:#223c54}
+.jp-home .jp-cmp-stats>div{border:1px solid #d8e4ef;background:#f2f7fb}
+.jp-home .jp-analysis-grid article,.jp-home .jp-etf-card{background:#fff;border-top:3px solid #7696b1}
+.jp-home .jp-source,.jp-home .jp-tool-source{color:#48596b}
+.jp-home :is(main input,main select,main button,main a):focus-visible{outline:2px solid #245b89;outline-offset:3px}
+@media(max-width:720px){.jp-home .jp-hero{padding:18px 15px;margin:12px 0}}
