@@ -1,5 +1,5 @@
 // JP-001: independent JPY endpoint; never depends on the KRW API succeeding.
-import {normalizeQuoteTime,fetchWithTimeout} from "./current.js";
+import {normalizeQuoteTime} from "./current.js";
 import {OZ,DAY,dayKey,positive} from "../_lib/market-series.js";
 const HOUR=3600,MAX_AGE=4*DAY;
 const key=()=>new Request("https://silver-today.com/__edgecache/current-jpy-v497");
@@ -18,15 +18,19 @@ export function parseCurrentJpy(metal,fx,now=Date.now()){
 function validSaved(d,now){
  return d?.currency==="JPY"&&positive(d.xagUsd)&&positive(d.usdJpy)&&positive(d.jpyPerGram)&&Math.abs(d.jpyPerGram/(d.xagUsd*d.usdJpy/OZ)-1)<1e-8&&[d.updatedAt,d.fxDate,d.fetchedAt].every(v=>Number.isFinite(Date.parse(v)))&&now-Date.parse(d.updatedAt)<=MAX_AGE&&now-Date.parse(d.updatedAt)>=-600000&&now-Date.parse(d.fxDate)<=7*DAY&&now-Date.parse(d.fxDate)>=-DAY&&now-Date.parse(d.fetchedAt)<=2*DAY&&now-Date.parse(d.fetchedAt)>=-600000
 }
+async function fetchJson(url,options){
+ const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),15000);
+ try{const response=await fetch(url,{...options,signal:controller.signal});if(!response.ok)throw Error("upstream unavailable");return await response.json()}
+ finally{clearTimeout(timer)}
+}
 export async function onRequestGet(context){
  if(!context.env.GOLD_API_KEY)return fail("quote_unconfigured",503);
  try{
   const [m,f]=await Promise.all([
-   fetchWithTimeout("https://api.gold-api.com/price/XAG",{headers:{"x-api-key":context.env.GOLD_API_KEY,Accept:"application/json"},cf:{cacheTtl:HOUR,cacheEverything:true}}),
-   fetchWithTimeout("https://api.frankfurter.dev/v2/rate/USD/JPY",{headers:{Accept:"application/json"},cf:{cacheTtl:HOUR,cacheEverything:true}})
+   fetchJson("https://api.gold-api.com/price/XAG",{headers:{"x-api-key":context.env.GOLD_API_KEY,Accept:"application/json"},cf:{cacheTtl:HOUR,cacheEverything:true}}),
+   fetchJson("https://api.frankfurter.dev/v2/rate/USD/JPY",{headers:{Accept:"application/json"},cf:{cacheTtl:HOUR,cacheEverything:true}})
   ]);
-  if(!m.ok||!f.ok)throw Error("upstream unavailable");
-  const d=parseCurrentJpy(await m.json(),await f.json());
+  const d=parseCurrentJpy(m,f);
   try{await caches.default.put(key(),new Response(JSON.stringify(d),{headers:{"Content-Type":"application/json","Cache-Control":"public,max-age=172800"}}))}catch{}
   return Response.json(d,{headers:{"Cache-Control":"public,max-age=3600,s-maxage=3600"}});
  }catch{
