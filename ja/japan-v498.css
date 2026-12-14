@@ -96,3 +96,32 @@
 .jp-tool-status[data-state="error"]{color:#9b303b}
 @media(max-width:720px){.jp-shortcuts-tools{grid-template-columns:1fr}.jp-shortcuts-tools a{min-height:58px}.jp-tool{padding:13px}.jp-tool-result{padding:10px}.jp-tool-result strong{font-size:19px}.jp-tool-actions button{flex:1 1 145px}}
 @media(max-width:420px){.jp-tool-fields{grid-template-columns:1fr}.jp-tool-result strong{font-size:17px}}
+
+
+/* JP-004: local currency history and dated FX analysis. */
+.jp-history{min-width:0}
+.jp-history-tabs{display:flex;flex-wrap:wrap;gap:7px;margin:14px 0}
+.jp-history-tabs button{flex:1 1 85px;min-height:44px;padding:8px 12px;font-size:14px;line-height:1.4;color:#38516b;background:#eef3f8;border:1px solid #d5e0eb;border-radius:10px}
+.jp-history-tabs button[aria-pressed="true"]{color:#fff;background:#345675;border-color:#345675}
+.jp-history-tabs button:focus-visible,.jp-history-retry:focus-visible{outline:2px solid #2168a1;outline-offset:3px}
+.jp-home .jp-history-status{font-size:14px;font-weight:700;color:#465d74;margin:10px 0}
+.jp-history-status[data-state="partial"],.jp-history-status[data-state="error"]{color:#8c481d}
+.jp-home .jp-history-range{font-size:14px;color:#42566c;margin:8px 0;font-variant-numeric:tabular-nums}
+.jp-history-stats{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:10px;margin:12px 0}
+.jp-history-stats>div{background:#eef3f8;padding:14px;border-radius:12px;min-width:0}
+.jp-history-stats span{display:block;font-size:13px;color:#4b6076;line-height:1.55}
+.jp-history-stats strong{display:block;font-size:24px;line-height:1.4;color:#264965;font-variant-numeric:tabular-nums;overflow-wrap:anywhere}
+.jp-chart-wrap{border:1px solid #dce4ed;background:#fff;border-radius:12px;padding:6px;margin:14px 0 8px;min-width:0}
+.jp-chart-wrap svg{display:block;width:100%;height:auto;font-family:inherit}
+.jp-history-table{margin:12px 0}
+.jp-history-table summary{cursor:pointer;font-size:14px;font-weight:700;color:#345675}
+.jp-history-table table{min-width:0;width:100%;table-layout:fixed;margin:9px 0;font-size:14px}
+.jp-history-table th,.jp-history-table td{padding:9px 6px;overflow-wrap:anywhere}
+.jp-history-table th:last-child,.jp-history-table td:last-child{text-align:right;font-variant-numeric:tabular-nums}
+.jp-history-retry{min-height:44px;font-size:14px}
+.jp-history-fx{padding:14px;margin:14px 0;border:1px solid #d8e2ec;background:#f7f9fc;border-radius:14px}
+.jp-home .jp-history-fx h3{margin:0 0 8px}
+.jp-home .jp-history-fx [id="jpFxExplain"]{font-size:15px;line-height:1.75}
+.jp-home [hidden]{display:none!important}
+@media(max-width:720px){.jp-history-tabs button{flex:1 1 calc(33.333% - 7px)}.jp-history-stats>div{padding:11px}.jp-history-stats strong{font-size:20px}.jp-history-fx{padding:11px}}
+@media(max-width:360px){.jp-history-stats strong{font-size:17px}.jp-history-table{font-size:13px}}
