@@ -6,7 +6,7 @@ const positive=v=>typeof v==="number"&&Number.isFinite(v)&&v>0;
 const near=(a,b)=>positive(a)&&positive(b)&&Math.abs(a/b-1)<1e-7;
 const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString().slice(0,10)===v;
 const stamp=(v,days)=>typeof v==="string"&&Number.isFinite(Date.parse(v))&&Date.parse(v)<=Date.now()+600000&&Date.now()-Date.parse(v)<=days*DAY;
-const safeDiag=d=>d&&typeof d==="object"?{source:["spot","history","fx","internal"].includes(d.source)?d.source:"internal",code:["network_error","timeout","upstream_http","invalid_json","quote_schema","history_schema","fx_schema","cooldown","invalid_cache","no_observations","unknown"].includes(d.code)?d.code:"unknown",upstreamStatus:Number.isInteger(d.upstreamStatus)&&d.upstreamStatus>=400&&d.upstreamStatus<=599?d.upstreamStatus:null}:null;
+const safeDiag=d=>d&&typeof d==="object"?{source:["spot","history","fx","internal"].includes(d.source)?d.source:"internal",code:["network_error","redirect_blocked","timeout","upstream_http","invalid_json","quote_schema","history_schema","fx_schema","cooldown","invalid_cache","no_observations","unknown"].includes(d.code)?d.code:"unknown",upstreamStatus:Number.isInteger(d.upstreamStatus)&&d.upstreamStatus>=300&&d.upstreamStatus<=599?d.upstreamStatus:null}:null;
 const jobs=[...["XAU","HG","XPT"].map(symbol=>({kind:"quote",symbol,path:"/api/market-quote-v526?symbol="+symbol})),...["XAU","XPT"].flatMap(symbol=>[{kind:"history",symbol,currency:"KRW",days:365,path:"/api/asset-history-v526?symbol="+symbol+"&currency=KRW&days=365"},{kind:"history",symbol,currency:"USD",days:7305,path:"/api/asset-history-v526?symbol="+symbol+"&currency=USD&days=7305"}]),{kind:"pair",days:7305,path:"/api/gold-platinum-v529?days=7305"}];
 function period(d,j){
  const p=d.period;
@@ -39,7 +39,7 @@ function validate(d,j){
 let report=null,busy=false;
 async function run(){
  if(busy)return;if(!/^[a-z0-9-]+\.silver-price\.pages\.dev$/.test(location.hostname)||location.protocol!=="https:"){$("qa-status").textContent="실제 실버투데이 Preview 주소에서만 실행할 수 있습니다.";return}
- busy=true;$("qa-run").disabled=true;$("qa-copy").disabled=true;report={version:"v529r2",host:location.hostname,startedAt:new Date().toISOString(),results:[]};
+ busy=true;$("qa-run").disabled=true;$("qa-copy").disabled=true;report={version:"v529r3",host:location.hostname,startedAt:new Date().toISOString(),results:[]};
  for(const [i,j] of jobs.entries()){
  $("qa-status").textContent=(i+1)+"/"+jobs.length+" 검사 중";
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),75000);
