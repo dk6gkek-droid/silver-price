@@ -17,15 +17,20 @@ export function dayKey(v){
    const d=v.slice(0,10),t=Date.parse(d+"T00:00:00Z");
    if(!Number.isFinite(t)||isoDay(t)!==d)return null;
    if(v===d)return d;
-   // A date-time must have an explicit timezone, or the provider's UTC midnight SQL form.
-   if(/^\d{4}-\d{2}-\d{2} 00:00:00(?:\.0+)?$/.test(v))return d;
-   if(!/^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?(?:Z|[+\-]\d{2}:\d{2})$/.test(v))return null;
-   const x=Date.parse(v);return Number.isFinite(x)?isoDay(x):null;
+   // Only UTC midnight is accepted without an explicit timezone.
+   if(/^\d{4}-\d{2}-\d{2}[ T]00:00:00(?:\.0+)?$/.test(v))return d;
+   const m=v.match(/^(\d{4}-\d{2}-\d{2})[ T](\d{2}):(\d{2}):(\d{2})(\.\d+)?(Z|[+\-]\d{2}(?::?\d{2})?)$/);
+   if(!m||+m[2]>23||+m[3]>59||+m[4]>59)return null;
+   let zone=m[6];if(zone!=="Z"){if(zone.length===3)zone+=":00";else if(zone.length===5)zone=zone.slice(0,3)+":"+zone.slice(3)}
+   const x=Date.parse(m[1]+"T"+m[2]+":"+m[3]+":"+m[4]+(m[5]||"")+zone);return Number.isFinite(x)?isoDay(x):null;
   }
  }
- if(typeof v!=="number"&&!(typeof v==="string"&&/^\d{10,13}$/.test(v)))return null;
- const n=Number(v),t=n<1e12?n*1000:n;
- return Number.isFinite(t)&&t>=0&&t<253402300800000?isoDay(t):null;
+ if(typeof v!=="number"&&!(typeof v==="string"&&/^\d{9,13}$/.test(v)))return null;
+ const n=Number(v);if(!Number.isInteger(n)||n<0)return null;
+ // Historical Unix seconds (9/10 digits) or millisecond timestamps (12/13 digits).
+ const digits=String(n).length;if(![9,10,12,13].includes(digits))return null;
+ const t=digits<=10?n*1000:n;
+ return Number.isFinite(t)&&t<253402300800000?isoDay(t):null;
 }
 export function quoteTime(v,now){
  if(v==null||v==="")return null;
