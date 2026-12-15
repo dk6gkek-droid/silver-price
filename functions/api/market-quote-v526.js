@@ -2,7 +2,7 @@
 import {tagged,fromError} from "../_lib/diagnostics-v529r2.js";
 import {previewHost} from "../_lib/preview-data-v529r.js";
 import {DAY,SYMBOLS,parseQuote,parseFx,quoteView} from "../_lib/multi-asset-v526.js";
-const HOUR=3600000, inFlight=new Map();
+const HOUR=3600000, inFlight=new Map(), hgCooldown=new Map();
 const fail=(error,status,diagnostic=null)=>Response.json({version:"v526",error,...(diagnostic?{diagnostic}:{})},{status,headers:{"Cache-Control":"no-store"}});
 async function json(url,source,headers={Accept:"application/json"}){
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
@@ -10,7 +10,7 @@ async function json(url,source,headers={Accept:"application/json"}){
   let r;try{r=await fetch(url,{headers,signal:ctrl.signal,redirect:"manual"})}catch{throw tagged(source,ctrl.signal.aborted?"timeout":"network_error")}
   if(r.status>=300&&r.status<400)throw tagged(source,"redirect_blocked",r.status);
   if(!r.ok)throw tagged(source,"upstream_http",r.status);
-  try{return await r.json()}catch{throw tagged(source,"invalid_json")}
+  try{return await r.json()}catch{throw tagged(source,ctrl.signal.aborted?"timeout":"invalid_json")}
  }finally{clearTimeout(timer)}
 }
 async function cached(host,name,loader,validate,now,source){
@@ -23,13 +23,18 @@ async function cached(host,name,loader,validate,now,source){
  }catch{}
  if(saved&&now-Date.parse(saved.fetchedAt)<HOUR)return {...saved,state:"cached"};
  if(inFlight.has(id))return inFlight.get(id);
+ const hg=name==="spot-HG",lock=new Request("https://"+host+"/__edgecache/multi-asset-v529r-HG-cooldown");
  const job=(async()=>{
   try{
+   if(hg){let disk=null;try{const hit=await caches.default.match(lock);disk=hit?await hit.json():null}catch{}
+    const cool=[disk,hgCooldown.get(id)].filter(x=>Number.isFinite(x?.until)&&x.until>now).sort((a,b)=>b.until-a.until)[0];
+    if(cool){const e=tagged(cool.diagnostic?.source,cool.diagnostic?.code,cool.diagnostic?.upstreamStatus);if(saved)return {...saved,state:"saved",diagnostic:fromError(e)};e.cooldownActive=true;throw e}
+   }
    const raw=await loader();try{validate(raw,now)}catch{throw tagged(source,source==="spot"?"quote_schema":"fx_schema")}
    const data={raw,fetchedAt:new Date().toISOString()};
    try{await caches.default.put(key,Response.json(data,{headers:{"Cache-Control":"public,max-age=172800"}}))}catch{}
    return {...data,state:"fresh"};
-  }catch(e){if(saved)return {...saved,state:"saved",diagnostic:fromError(e)};throw e}
+  }catch(e){const d=fromError(e);if(hg&&!e.cooldownActive){const ttl=d.upstreamStatus===429?3600:600,cool={until:Date.now()+ttl*1000,diagnostic:d};hgCooldown.set(id,cool);try{await caches.default.put(lock,Response.json(cool,{headers:{"Cache-Control":"public,max-age="+ttl}}))}catch{}}if(saved)return {...saved,state:"saved",diagnostic:d};throw e}
  })();
  inFlight.set(id,job);try{return await job}finally{inFlight.delete(id)}
 }
