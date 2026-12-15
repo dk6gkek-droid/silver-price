@@ -66,11 +66,11 @@ function draw(points,c,days){
  for(const r of points){if(points.length===1)svg.append(element("circle",{cx:x(r),cy:y(r),r:3,fill:"#a57928"}))}
  const first=points[0],last=points.at(-1);
  svg.append(element("text",{x:left,y:height-9,"font-size":11,fill:"#52565a"},first.date),element("text",{x:right,y:height-9,"text-anchor":"end","font-size":11,fill:"#52565a"},last.date===first.date?"":last.date));
- svg.setAttribute("aria-label","금 가격 "+first.date+"부터 "+last.date+"까지, "+(c==="KRW"?fmt(first.price)+"원에서 "+fmt(last.price)+"원/g":usd(first.price)+"달러에서 "+usd(last.price)+"달러/oz"));svg.hidden=false;$("chart-empty").hidden=true;
+ svg.setAttribute("aria-label","금 가격 "+first.date+"부터 "+last.date+"까지, "+(c==="KRW"?fmt(first.price)+"원에서 "+fmt(last.price)+"원/g":usd(first.price)+"달러에서 "+usd(last.price)+"달러/oz"));svg.removeAttribute("hidden");$("chart-empty").hidden=true;
 }
 let currency="KRW",days=365,active=null,lastGraph=null;
 function resetHistory(message){
- lastGraph=null;$("gold-chart").replaceChildren();$("gold-chart").hidden=true;$("chart-empty").hidden=false;$("chart-empty").textContent=message;
+ lastGraph=null;$("gold-chart").replaceChildren();$("gold-chart").setAttribute("hidden","");$("chart-empty").hidden=false;$("chart-empty").textContent=message;
  for(const id of ["gold-return","gold-mdd","gold-recovery"])$(id).textContent="—";
 }
 async function loadHistory(){
