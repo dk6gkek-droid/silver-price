@@ -1,5 +1,6 @@
 // V52.9R: isolate preview requests from production cache writes; one shared loader.
 import {tagged,fromError,safeDiagnostic} from "./diagnostics-v529r2.js";
+import {refreshFxHistory,fxCoverage} from "./fx-history-v529r4.js";
 import {DAY,SYMBOLS,normalizeDaily,fxMap,isoDay} from "./multi-asset-v526.js";
 const inflight=new Map(), recent=new Map(), MAX=7*DAY;
 export function previewHost(context){
@@ -14,17 +15,18 @@ async function write(k,d,seconds){try{await caches.default.put(k,Response.json(d
 function valid(d,now,check){try{const t=Date.parse(d?.fetchedAt);return Number.isFinite(t)&&t<=now+600000&&now-t<=MAX&&check(d)}catch{return false}}
 async function upstream(url,headers,timeout,source){
  const c=new AbortController(),timer=setTimeout(()=>c.abort(),timeout);
- try{let r;try{r=await fetch(url,{headers,signal:c.signal,redirect:"manual"})}catch{throw tagged(source,c.signal.aborted?"timeout":"network_error")};if(r.status>=300&&r.status<400)throw tagged(source,"redirect_blocked",r.status);if(!r.ok)throw tagged(source,"upstream_http",r.status);try{return await r.json()}catch{throw tagged(source,"invalid_json")}}finally{clearTimeout(timer)}
+ try{let r;try{r=await fetch(url,{headers,signal:c.signal,redirect:"manual"})}catch{throw tagged(source,c.signal.aborted?"timeout":"network_error")};if(r.status>=300&&r.status<400)throw tagged(source,"redirect_blocked",r.status);if(!r.ok)throw tagged(source,"upstream_http",r.status);try{return await r.json()}catch{throw tagged(source,c.signal.aborted?"timeout":"invalid_json")}}finally{clearTimeout(timer)}
 }
-async function resource(context,name,legacy,check,load){
+async function resource(context,name,legacy,check,load,options={}){
  const source=name.startsWith("history-")?"history":"fx";
  const host=previewHost(context);if(!host)throw Error("preview_disabled");
  const k=key(host,name),lock=key(host,name+"-cooldown"),id=host+"|"+name;
  if(inflight.has(id))return inflight.get(id);
  const job=(async()=>{
-  const now=Date.now(),a=await read(k),b=legacy?await read(legacyKey(legacy)):null,mem=recent.get(id);
-  const saved=[a,b,mem?.data].filter(x=>valid(x,now,check)).sort((x,y)=>Date.parse(y.fetchedAt)-Date.parse(x.fetchedAt))[0];
-  if(saved&&now-Date.parse(saved.fetchedAt)<=DAY)return {...saved,cacheState:"fresh"};
+  const now=Date.now(),a=await read(k),b=legacy?await read(legacyKey(legacy)):null,mem=recent.get(id),seed=options.seed?await read(key(host,options.seed)):null;
+  const saved=[a,b,seed,mem?.data].filter(x=>valid(x,now,check)).sort((x,y)=>Date.parse(y.fetchedAt)-Date.parse(x.fetchedAt))[0];
+  const fresh=options.ownFresh?[a,mem?.data].filter(x=>valid(x,now,check)&&x.refreshMode&&fxCoverage(x.rows,now).complete).sort((x,y)=>Date.parse(y.fetchedAt)-Date.parse(x.fetchedAt))[0]:saved;
+  if(fresh&&now-Date.parse(fresh.fetchedAt)<=DAY)return {...fresh,cacheState:"fresh"};
   const cool=await read(lock);
   if((Number.isFinite(cool?.until)&&cool.until>now)||(mem?.until>now)){
    const d=safeDiagnostic(cool?.diagnostic??mem?.diagnostic??{source,code:"cooldown"});
@@ -33,7 +35,7 @@ async function resource(context,name,legacy,check,load){
   // Edge cache lock is best effort, not an atomic global quota.
   await write(lock,{until:now+600000},600);
   try{
-   const data=await load(now);if(!valid(data,Date.now(),check))throw tagged(source,source==="history"?"history_schema":"fx_schema");
+   const data=await load(now,saved);if(!valid(data,Date.now(),check))throw tagged(source,source==="history"?"history_schema":"fx_schema");
    await write(k,data,604800);recent.set(id,{data,until:0});
    return {...data,cacheState:"refreshed"}
   }catch(e){
@@ -56,11 +58,7 @@ export async function getPreviewRaw(symbol,context){
 }
 export async function getPreviewFx(context){
  const check=d=>Array.isArray(d.rows)&&fxMap(d.rows).size>=20;
- const d=await resource(context,"fx-krw","fx-usd-krw-jpy-v497",check,async now=>{
-  const u=new URL("https://api.frankfurter.dev/v2/rates");
-  for(const [k,v] of Object.entries({base:"USD",quotes:"KRW",from:isoDay(now-8507*DAY),to:isoDay(now-DAY)}))u.searchParams.set(k,v);
-  const rows=await upstream(u.toString(),{Accept:"application/json"},20000,"fx");
-  return {rows,fetchedAt:new Date().toISOString()}
- });
- return {...d,state:d.cacheState}
+ // Separate v4 refresh cache; old preview and production caches are read-only seeds/fallbacks.
+ const d=await resource(context,"fx-krw-r4","fx-usd-krw-jpy-v497",check,refreshFxHistory,{seed:"fx-krw",ownFresh:true});
+ return {...d,state:d.cacheState};
 }
