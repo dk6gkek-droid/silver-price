@@ -7,7 +7,8 @@ const fail=(error,status,diagnostic=null)=>Response.json({version:"v526",error,.
 async function json(url,source,headers={Accept:"application/json"}){
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
  try{
-  let r;try{r=await fetch(url,{headers,signal:ctrl.signal,redirect:"error"})}catch{throw tagged(source,ctrl.signal.aborted?"timeout":"network_error")}
+  let r;try{r=await fetch(url,{headers,signal:ctrl.signal,redirect:"manual"})}catch{throw tagged(source,ctrl.signal.aborted?"timeout":"network_error")}
+  if(r.status>=300&&r.status<400)throw tagged(source,"redirect_blocked",r.status);
   if(!r.ok)throw tagged(source,"upstream_http",r.status);
   try{return await r.json()}catch{throw tagged(source,"invalid_json")}
  }finally{clearTimeout(timer)}
