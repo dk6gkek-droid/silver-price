@@ -46,7 +46,7 @@ async function loadQuote(){
   if(d.krw){$("gold-don").textContent=fmt(d.krw.perDon);$("gold-gram").textContent=fmt(d.krw.perGram)+"원";$("gold-oz").textContent=fmt(d.krw.perTroyOz)+"원";$("gold-fx").textContent=usd(d.fx.usdKrw)+"원"}
   const saved=d.dataStatus.quote==="saved"||d.dataStatus.fx==="saved";
   $("quote-state").textContent=d.krw?(saved?"마지막 확인 가격":"참고 시세"):"환율 확인 필요";
-  $("quote-date").textContent="금 가격 기준 "+stamp(d.updatedAt)+" (한국시간)"+(d.fx?" · 환율 기준일 "+d.fx.date:" · 원화 환산 불가")+" · 최대 1시간 캐시, 실시간 체결가 아님.";
+  $("quote-date").textContent="금 가격 기준 "+stamp(d.updatedAt)+" (한국시간)"+(d.fx?" · 환율 기준일 "+d.fx.date:" · 원화 환산 불가")+" · 통상 1시간 캐시, 저장값은 더 오래될 수 있음 · 실시간 체결가 아님.";
  }catch{$("quote-state").textContent="조회 불가";$("quote-date").textContent="현재 시세를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요."}
  finally{b.disabled=false;quoteBusy=false}
 }
