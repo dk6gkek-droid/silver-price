@@ -1,4 +1,4 @@
-/* V52.9R on-demand real preview QA; no credentials or raw series displayed. */
+/* V52.9R2 on-demand real preview QA; no credentials or raw series displayed. */
 (function(){
 "use strict";
 const $=id=>document.getElementById(id),OZ=31.1034768,DAY=86400000;
@@ -6,6 +6,7 @@ const positive=v=>typeof v==="number"&&Number.isFinite(v)&&v>0;
 const near=(a,b)=>positive(a)&&positive(b)&&Math.abs(a/b-1)<1e-7;
 const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString().slice(0,10)===v;
 const stamp=(v,days)=>typeof v==="string"&&Number.isFinite(Date.parse(v))&&Date.parse(v)<=Date.now()+600000&&Date.now()-Date.parse(v)<=days*DAY;
+const safeDiag=d=>d&&typeof d==="object"?{source:["spot","history","fx","internal"].includes(d.source)?d.source:"internal",code:["network_error","timeout","upstream_http","invalid_json","quote_schema","history_schema","fx_schema","cooldown","invalid_cache","no_observations","unknown"].includes(d.code)?d.code:"unknown",upstreamStatus:Number.isInteger(d.upstreamStatus)&&d.upstreamStatus>=400&&d.upstreamStatus<=599?d.upstreamStatus:null}:null;
 const jobs=[...["XAU","HG","XPT"].map(symbol=>({kind:"quote",symbol,path:"/api/market-quote-v526?symbol="+symbol})),...["XAU","XPT"].flatMap(symbol=>[{kind:"history",symbol,currency:"KRW",days:365,path:"/api/asset-history-v526?symbol="+symbol+"&currency=KRW&days=365"},{kind:"history",symbol,currency:"USD",days:7305,path:"/api/asset-history-v526?symbol="+symbol+"&currency=USD&days=7305"}]),{kind:"pair",days:7305,path:"/api/gold-platinum-v529?days=7305"}];
 function period(d,j){
  const p=d.period;
@@ -19,33 +20,33 @@ function validate(d,j){
  if(d.version!=="v526"||d.symbol!==j.symbol||d.nativeCurrency!=="USD"||!positive(d.priceUsd)||!stamp(d.updatedAt,4)||!stamp(d.dataStatus?.quoteFetchedAt,2))throw Error("quote_contract");
  if(j.symbol==="HG"){if(d.nativeUnit!==null||d.krw!==null||d.unitStatus!=="unverified")throw Error("HG_unit_guard");return {status:"unit_pending",symbol:j.symbol,updatedAt:d.updatedAt,quoteState:d.dataStatus.quote}}
  if(d.nativeUnit!=="troy oz")throw Error("unit_contract");
- if(!d.krw||!d.fx)return {status:"fx_pending",symbol:j.symbol,priceUsd:d.priceUsd,updatedAt:d.updatedAt};
+ if(!d.krw||!d.fx)return {status:"fx_pending",symbol:j.symbol,priceUsd:d.priceUsd,updatedAt:d.updatedAt,diagnostic:safeDiag(d.dataStatus?.fxDiagnostic)};
  if(!date(d.fx.date)||!near(d.krw.perGram,d.priceUsd*d.fx.usdKrw/OZ)||!near(d.krw.perDon,d.krw.perGram*3.75)||!near(d.krw.perTroyOz,d.priceUsd*d.fx.usdKrw))throw Error("conversion");
- return {status:"pass",symbol:j.symbol,priceUsd:d.priceUsd,krwPerDon:d.krw.perDon,updatedAt:d.updatedAt,fxDate:d.fx.date,quoteState:d.dataStatus.quote};
+ return {status:"pass",symbol:j.symbol,priceUsd:d.priceUsd,krwPerDon:d.krw.perDon,updatedAt:d.updatedAt,fxDate:d.fx.date,quoteState:d.dataStatus.quote,diagnostic:safeDiag(d.dataStatus?.quoteDiagnostic)};
  }
  if(j.kind==="history"){
  if(d.version!=="v526"||d.symbol!==j.symbol||d.currency!==j.currency||d.unit!=="troy oz"||!stamp(d.dataStatus?.priceFetchedAt,7))throw Error("history_contract");
  const p=period(d,j);if(d.points.some(r=>!positive(r.price)))throw Error("price_points");
  if(p.complete!==!!d.periodStats)throw Error("stats_guard");
  if(p.complete&&Math.abs(d.periodStats.returnPct-(d.points.at(-1).price/d.points[0].price-1)*100)>1e-5)throw Error("return_formula");
- return {status:p.complete?"pass":"coverage_pending",...p,priceState:d.dataStatus.price,fxState:d.dataStatus.fx};
+ return {status:p.complete?"pass":"coverage_pending",...p,priceState:d.dataStatus.price,fxState:d.dataStatus.fx,priceDiagnostic:safeDiag(d.dataStatus.priceDiagnostic),fxDiagnostic:safeDiag(d.dataStatus.fxDiagnostic)};
  }
  if(d.version!=="v529"||d.symbols?.join(",")!=="XAU,XPT"||d.currency!=="USD"||d.unit!=="troy oz"||!stamp(d.dataStatus?.goldFetchedAt,7)||!stamp(d.dataStatus?.platinumFetchedAt,7))throw Error("pair_contract");
  const p=period(d,j);if(d.points.some(r=>!positive(r.goldUsd)||!positive(r.platinumUsd)||!near(r.ratioPct,r.platinumUsd/r.goldUsd*100)))throw Error("ratio_formula");
  if(p.complete!==!!d.stats||d.latest?.date!==p.actualTo||!near(d.latest?.ratioPct,d.points.at(-1).ratioPct))throw Error("pair_stats_guard");
- return {status:p.complete?"pass":"coverage_pending",...p,latestRatio:d.latest.ratioPct,latestDownCrossDate:d.stats?.latestDownCrossDate??null};
+ return {status:p.complete?"pass":"coverage_pending",...p,latestRatio:d.latest.ratioPct,latestDownCrossDate:d.stats?.latestDownCrossDate??null,goldDiagnostic:safeDiag(d.dataStatus.goldDiagnostic),platinumDiagnostic:safeDiag(d.dataStatus.platinumDiagnostic)};
 }
 let report=null,busy=false;
 async function run(){
  if(busy)return;if(!/^[a-z0-9-]+\.silver-price\.pages\.dev$/.test(location.hostname)||location.protocol!=="https:"){$("qa-status").textContent="실제 실버투데이 Preview 주소에서만 실행할 수 있습니다.";return}
- busy=true;$("qa-run").disabled=true;$("qa-copy").disabled=true;report={version:"v529r",host:location.hostname,startedAt:new Date().toISOString(),results:[]};
+ busy=true;$("qa-run").disabled=true;$("qa-copy").disabled=true;report={version:"v529r2",host:location.hostname,startedAt:new Date().toISOString(),results:[]};
  for(const [i,j] of jobs.entries()){
  $("qa-status").textContent=(i+1)+"/"+jobs.length+" 검사 중";
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),75000);
- let result;try{const r=await fetch(j.path,{signal:ctrl.signal,cache:"no-store",headers:{Accept:"application/json"}});if(!r.ok)result={status:"http_error",http:r.status};else result=validate(await r.json(),j)}catch{result={status:"response_or_contract_error"}}finally{clearTimeout(timer)}
+ let result;try{const r=await fetch(j.path,{signal:ctrl.signal,cache:"no-store",headers:{Accept:"application/json"}});if(!r.ok){let d=null;try{d=await r.json()}catch{}result={status:"http_error",http:r.status,diagnostic:safeDiag(d?.diagnostic)}}else result=validate(await r.json(),j)}catch{result={status:"response_or_contract_error"}}finally{clearTimeout(timer)}
  report.results.push({kind:j.kind,symbol:j.symbol??"XAU,XPT",currency:j.currency??null,days:j.days??null,...result});$("qa-output").textContent=JSON.stringify(report,null,2);
  // Stop if the entire preview is disabled or authorization is unavailable; no retries.
- if(result.http===404||result.http===401||result.http===429){report.stoppedEarly=true;break}
+ if(result.http===404||result.http===401||result.http===429||result.diagnostic?.upstreamStatus===429||result.priceDiagnostic?.upstreamStatus===429||result.fxDiagnostic?.upstreamStatus===429||result.goldDiagnostic?.upstreamStatus===429||result.platinumDiagnostic?.upstreamStatus===429){report.stoppedEarly=true;break}
  }
  report.finishedAt=new Date().toISOString();report.pass=report.results.filter(x=>x.status==="pass").length;report.pending=report.results.length-report.pass;
  $("qa-output").textContent=JSON.stringify(report,null,2);$("qa-status").textContent="검사 종료 · 통과 "+report.pass+" / 확인 필요 "+report.pending+" · 구리 단위는 별도 확인";$("qa-copy").disabled=false;$("qa-run").disabled=false;busy=false;
