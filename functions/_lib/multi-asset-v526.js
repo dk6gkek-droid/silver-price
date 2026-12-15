@@ -35,7 +35,7 @@ export function dayKey(v){
 export function quoteTime(v,now){
  if(v==null||v==="")return null;
  if(typeof v==="string"&&!/^\d{10,13}$/.test(v)){
-  if(!dayKey(v)||!v.includes("T"))return null;
+  if(!dayKey(v)||!v.includes("T")||!/(?:Z|[+\-]\d{2}:\d{2})$/.test(v))return null;
   const t=Date.parse(v);return Number.isFinite(t)&&t<=now+600000?new Date(t).toISOString():null;
  }
  if(typeof v!=="number"&&typeof v!=="string")return null;
