@@ -14,7 +14,7 @@ async function write(k,d,seconds){try{await caches.default.put(k,Response.json(d
 function valid(d,now,check){try{const t=Date.parse(d?.fetchedAt);return Number.isFinite(t)&&t<=now+600000&&now-t<=MAX&&check(d)}catch{return false}}
 async function upstream(url,headers,timeout,source){
  const c=new AbortController(),timer=setTimeout(()=>c.abort(),timeout);
- try{let r;try{r=await fetch(url,{headers,signal:c.signal,redirect:"error"})}catch{throw tagged(source,c.signal.aborted?"timeout":"network_error")};if(!r.ok)throw tagged(source,"upstream_http",r.status);try{return await r.json()}catch{throw tagged(source,"invalid_json")}}finally{clearTimeout(timer)}
+ try{let r;try{r=await fetch(url,{headers,signal:c.signal,redirect:"manual"})}catch{throw tagged(source,c.signal.aborted?"timeout":"network_error")};if(r.status>=300&&r.status<400)throw tagged(source,"redirect_blocked",r.status);if(!r.ok)throw tagged(source,"upstream_http",r.status);try{return await r.json()}catch{throw tagged(source,"invalid_json")}}finally{clearTimeout(timer)}
 }
 async function resource(context,name,legacy,check,load){
  const source=name.startsWith("history-")?"history":"fx";
