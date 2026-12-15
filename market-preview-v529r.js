@@ -1,4 +1,4 @@
-/* V52.9R4 on-demand real preview QA; no credentials or raw series displayed. */
+/* V52.9R5 on-demand real preview QA; no credentials or raw series displayed. */
 (function(){
 "use strict";
 const $=id=>document.getElementById(id),OZ=31.1034768,DAY=86400000;
@@ -8,6 +8,7 @@ const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinit
 const stamp=(v,days)=>typeof v==="string"&&Number.isFinite(Date.parse(v))&&Date.parse(v)<=Date.now()+600000&&Date.now()-Date.parse(v)<=days*DAY;
 const safeDiag=d=>d&&typeof d==="object"?{source:["spot","history","fx","internal"].includes(d.source)?d.source:"internal",code:["network_error","redirect_blocked","timeout","upstream_http","invalid_json","body_read_error","body_too_large","quote_schema","history_schema","fx_schema","cooldown","invalid_cache","no_observations","unknown"].includes(d.code)?d.code:"unknown",upstreamStatus:Number.isInteger(d.upstreamStatus)&&d.upstreamStatus>=300&&d.upstreamStatus<=599?d.upstreamStatus:null}:null;
 const jobs=[...["XAU","HG","XPT"].map(symbol=>({kind:"quote",symbol,path:"/api/market-quote-v526?symbol="+symbol})),...["XAU","XPT"].flatMap(symbol=>[{kind:"history",symbol,currency:"KRW",days:365,path:"/api/asset-history-v526?symbol="+symbol+"&currency=KRW&days=365"},{kind:"history",symbol,currency:"USD",days:7305,path:"/api/asset-history-v526?symbol="+symbol+"&currency=USD&days=7305"}]),{kind:"pair",days:7305,path:"/api/gold-platinum-v529?days=7305"}];
+const copperJobs=[jobs[1],{kind:"copper",symbol:"HG",path:"/api/copper-unit-v529r5"}];
 const focusedJobs=[jobs[1],{kind:"fx",symbol:"USD/KRW",path:"/api/fx-status-v529r4"}];
 function period(d,j){
  const p=d.period;
@@ -17,6 +18,17 @@ function period(d,j){
  return {requestedFrom:p.requestedFrom,requestedTo:p.requestedTo,actualFrom:p.actualFrom,actualTo:p.actualTo,observations:p.observations,maxGapDays:p.maxGapDays,complete:p.complete};
 }
 function validate(d,j){
+ if(j.kind==="copper"){
+  if(d.version!=="v529r5")throw Error("version");
+  if(d.status==="alternative_pending"&&d.diagnostic)return {status:"alternative_pending",diagnostic:safeDiag(d.diagnostic)};
+  if(d.source!=="goldprice.dev"||d.nativeUnit!=="pound"||d.nativeCurrency!=="USD"||d.goldApiUnitStatus!=="unverified"||d.contractType!=="spot"||d.spot?.delayMinutes!==15||!positive(d.spot?.usdPerLb)||!stamp(d.spot.updatedAt,1)||!d.history)throw Error("alternative_contract");
+  const check=(p,r,k)=>near(k?.perLb,p*r)&&near(k?.perGram,p*r/453.59237)&&near(k?.perKg,k.perGram*1000)&&near(k?.perTonne,k.perKg*1000);
+  if(d.krw&&!check(d.spot.usdPerLb,d.fx?.usdKrw,d.krw))throw Error("copper_conversion");
+  const h=d.history,m=h.latestMatched;
+  if(m&&!check(m.usdPerLb,m.fxRate,m.krw))throw Error("history_conversion");
+  if(d.status==="alternative_pass"&&(!d.krw||!m||h.coverage!==true||h.observations<4||h.matchedObservations<4||d.fx?.state==="stale"))throw Error("coverage");
+  return {status:d.status==="alternative_pass"?"alternative_pass":"alternative_pending",source:d.source,nativeUnit:d.nativeUnit,goldApiUnitStatus:d.goldApiUnitStatus,spot:d.spot,fx:d.fx,krw:d.krw,history:h};
+ }
  if(j.kind==="fx"){
   const p=d.period;if(d.version!=="v529r4"||d.source!=="Frankfurter"||!stamp(d.fetchedAt,7)||!p||typeof p.complete!=="boolean"||!Number.isInteger(p.observations)||!date(p.actualFrom)||!date(p.actualTo)||!["fresh","refreshed","stale"].includes(d.state))throw Error("fx_contract");
   const verified=d.state!=="stale"&&p.complete&&["full","incremental"].includes(d.refreshMode)&&stamp(d.baselineFetchedAt,36500)&&date(d.refreshFrom)&&date(d.refreshTo)&&Number.isInteger(d.refreshedObservations)&&d.refreshedObservations>0;
@@ -44,9 +56,9 @@ function validate(d,j){
 }
 let report=null,busy=false;
 async function run(mode="full"){
- const selected=mode==="focused"?focusedJobs:jobs;
+ const selected=mode==="copper"?copperJobs:mode==="focused"?focusedJobs:jobs;
  if(busy)return;if(!/^[a-z0-9-]+\.silver-price\.pages\.dev$/.test(location.hostname)||location.protocol!=="https:"){$("qa-status").textContent="실제 실버투데이 Preview 주소에서만 실행할 수 있습니다.";return}
- busy=true;$("qa-run").disabled=true;$("qa-focused").disabled=true;$("qa-copy").disabled=true;report={version:"v529r4",mode,host:location.hostname,startedAt:new Date().toISOString(),results:[]};
+ busy=true;$("qa-run").disabled=true;$("qa-focused").disabled=true;$("qa-copper").disabled=true;$("qa-copy").disabled=true;report={version:"v529r5",mode,host:location.hostname,startedAt:new Date().toISOString(),results:[]};
  for(const [i,j] of selected.entries()){
  $("qa-status").textContent=(i+1)+"/"+selected.length+" 검사 중";
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),75000);
@@ -55,8 +67,8 @@ async function run(mode="full"){
  // Stop if the entire preview is disabled or authorization is unavailable; no retries.
  if(result.http===404||result.http===401||result.http===429||result.diagnostic?.upstreamStatus===429||result.priceDiagnostic?.upstreamStatus===429||result.fxDiagnostic?.upstreamStatus===429||result.goldDiagnostic?.upstreamStatus===429||result.platinumDiagnostic?.upstreamStatus===429){report.stoppedEarly=true;break}
  }
- report.finishedAt=new Date().toISOString();report.pass=report.results.filter(x=>x.status==="pass").length;report.pending=report.results.length-report.pass;
- $("qa-output").textContent=JSON.stringify(report,null,2);$("qa-status").textContent="검사 종료 · 통과 "+report.pass+" / 확인 필요 "+report.pending+" · 구리 단위는 별도 확인";$("qa-copy").disabled=false;$("qa-run").disabled=false;$("qa-focused").disabled=false;busy=false;
+ report.finishedAt=new Date().toISOString();report.pass=report.results.filter(x=>x.status==="pass").length;report.alternativePass=report.results.filter(x=>x.status==="alternative_pass").length;report.pending=report.results.length-report.pass-report.alternativePass;
+ $("qa-output").textContent=JSON.stringify(report,null,2);$("qa-status").textContent="검사 종료 · 통과 "+report.pass+" / 확인 필요 "+report.pending+" · 대체 공급사 통과 "+report.alternativePass+" · 기존 Gold API 구리 단위 미확정";$("qa-copy").disabled=false;$("qa-run").disabled=false;$("qa-focused").disabled=false;$("qa-copper").disabled=false;busy=false;
 }
-$("qa-run").addEventListener("click",()=>run("full"));$("qa-focused").addEventListener("click",()=>run("focused"));$("qa-copy").addEventListener("click",async()=>{if(!report)return;try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));$("qa-status").textContent="검수 결과 복사 완료"}catch{$("qa-status").textContent="아래 결과를 선택해서 복사해 주세요."}});
+$("qa-run").addEventListener("click",()=>run("full"));$("qa-focused").addEventListener("click",()=>run("focused"));$("qa-copper").addEventListener("click",()=>run("copper"));$("qa-copy").addEventListener("click",async()=>{if(!report)return;try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));$("qa-status").textContent="검수 결과 복사 완료"}catch{$("qa-status").textContent="아래 결과를 선택해서 복사해 주세요."}});
 })();
