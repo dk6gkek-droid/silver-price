@@ -16,8 +16,8 @@ export function copperKrw(p,rate){
  if(![perLb,perGram,perKg,perTonne].every(good))throw Error("conversion_overflow");
  return {perLb,perGram,perKg,perTonne};
 }
-export function copperBars(raw,from,to){
- if(raw?.symbol!=="HG-USD-SPOT"||raw?.interval!=="1d"||raw?.next_cursor!==null||!Array.isArray(raw?.bars)||raw.bars.length>8)throw Error("history_contract");
+export function copperBars(raw,from,to,maxRows=8){
+ if(raw?.symbol!=="HG-USD-SPOT"||raw?.interval!=="1d"||raw?.next_cursor!==null||!Array.isArray(raw?.bars)||raw.bars.length>maxRows)throw Error("history_contract");
  const m=new Map();
  for(const r of raw.bars){
   const t=validTime(r?.bar_start),p=decimal(r?.close);
