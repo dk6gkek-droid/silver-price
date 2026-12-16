@@ -34,8 +34,9 @@ function parseHistory(d,c,days){
 }
 async function request(path,controller,ms){
  const timer=setTimeout(()=>controller.abort(),ms);
- try{const r=await fetch(path,{signal:controller.signal,cache:"no-store",headers:{Accept:"application/json"}});if(!r.ok)throw Error("http "+r.status);return await r.json()}finally{clearTimeout(timer)}
+ try{const r=await fetch(path,{signal:controller.signal,cache:"no-store",headers:{Accept:"application/json"}});if(!r.ok){let d=null;try{d=await r.json()}catch{}const e=Error("http "+r.status);e.status=r.status;e.apiError=["invalid_request","invalid_asset_currency_period","history_not_enabled_for_symbol","history_unconfigured","asset_history_unavailable","no_valid_observations","preview_disabled"].includes(d?.error)?d.error:null;const s=d?.diagnostic?.source,k=d?.diagnostic?.code,u=d?.diagnostic?.upstreamStatus;e.diagnostic={source:["history","fx","spot","internal"].includes(s)?s:null,code:["network_error","redirect_blocked","timeout","upstream_http","invalid_json","body_read_error","body_too_large","quote_schema","history_schema","fx_schema","cooldown","invalid_cache","no_observations","unknown"].includes(k)?k:null,upstreamStatus:Number.isInteger(u)&&u>=300&&u<=599?u:null};throw e};return await r.json()}finally{clearTimeout(timer)}
 }
+function historyError(e){const d=e?.diagnostic||{},source=d.source==="history"?"과거 가격":d.source==="fx"?"과거 환율":d.source==="spot"?"현재가":"데이터";const suffix=[e?.status?"HTTP "+e.status:null,e?.apiError||null,d.source||null,d.code||null,d.upstreamStatus?"공급사 HTTP "+d.upstreamStatus:null].filter(Boolean).join(" / ");if(e?.name==="AbortError")return "조회 시간 초과 · 잠시 후 다시 확인해 주세요.";return source+" 조회 불가"+(suffix?" ("+suffix+")":" (응답 검증 또는 연결 오류)")+". "+(d.source==="fx"?"달러 그래프를 선택하면 국제 가격을 확인할 수 있습니다.":"잠시 후 다시 확인해 주세요.")}
 function resetQuote(){for(const id of ["pd-don","pd-gram","pd-oz","pd-usd","pd-fx"])$(id).textContent="—"}
 let quoteBusy=false;
 async function loadQuote(){
@@ -79,13 +80,13 @@ async function loadHistory(){
  for(const b of document.querySelectorAll("[data-days]"))b.setAttribute("aria-pressed",String(Number(b.dataset.days)===n));
  resetHistory("가격 데이터를 확인하는 중입니다.");$("history-state").textContent="조회 중";$("history-retry").disabled=true;
  try{
-  const d=parseHistory(await request("/api/asset-history-v526?symbol=XPD&currency="+c+"&days="+n,controller,55000),c,n);
+  const d=parseHistory(await request("/api/asset-history-v526?symbol=XPD&currency="+c+"&days="+n,controller,75000),c,n);
   if(active!==controller)return;
   lastGraph={points:d.points,c,n};draw(d.points,c,n);
   const p=d.period,s=d.periodStats;
   if(s){$("pd-return").textContent=pct(s.returnPct);$("pd-mdd").textContent=pct(s.mddPct);$("pd-recovery").textContent=s.mddPct===0?"하락 없음":s.recoveryDate?fmt(s.recoveryDays)+"일":"기간 내 미회복"}
   $("history-state").textContent=p.actualFrom+" ~ "+p.actualTo+" · "+fmt(p.observations)+"개 일별 관측 · "+(n<=370?"일별 평균":"월별 마지막 관측값 표시")+" · "+(s?"기간 통계 제공":"기간 데이터 부족 또는 검증 실패: 통계 미제공")+(d.dataStatus.price==="stale"||d.dataStatus.fx==="stale"?" · 저장 데이터":"")+" · 가격 변화만, 배당·비용 제외";
- }catch(e){if(active===controller){resetHistory("가격 그래프를 확인할 수 없습니다.");$("history-state").textContent=e.message==="http 403"?"개발 환경에서 XPD 과거 시세 허용 설정이 필요합니다.":"조회 불가 · 다른 기간을 선택하거나 다시 확인해 주세요."}}
+ }catch(e){if(active===controller){resetHistory("가격 그래프를 확인할 수 없습니다.");$("history-state").textContent=historyError(e)}}
  finally{if(active===controller){active=null;$("history-retry").disabled=false}}
 }
 $("quote-retry").addEventListener("click",loadQuote);$("history-retry").addEventListener("click",loadHistory);

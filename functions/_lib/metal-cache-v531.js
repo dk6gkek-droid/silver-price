@@ -15,11 +15,12 @@ export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFac
   if(safe(check,data,now))return {...data,state:diag?"saved":"cached",diagnostic:diag?safeDiagnostic(diag):null};
   const d=diag?safeDiagnostic(diag):{source,code:"cooldown",upstreamStatus:null};throw tagged(d.source,d.code,d.upstreamStatus)
  };
- let r=await q(conn,SELECT,name).first();if(!r)throw tagged(source,"invalid_cache");
+ const readRow=async()=>{try{return await q(conn,SELECT,name).first()}catch{throw tagged(source,"invalid_cache")}};
+ let r=await readRow();if(!r)throw tagged(source,"invalid_cache");
  let now=clock();
  if(r.due>now||r.lock_until>now)return view(r,now);
- const token=tokenFactory(),claim=await q(conn,CLAIM,token,now+120000,name,now).first();
- if(!claim)return view(await q(conn,SELECT,name).first(),clock());
+ const token=tokenFactory();let claim;try{claim=await q(conn,CLAIM,token,now+120000,name,now).first()}catch{throw tagged(source,"invalid_cache")}
+ if(!claim)return view(await readRow(),clock());
  let data=null,diagnostic=null,due;
  try{
   data=await load();if(!safe(check,data,clock()))throw tagged(source,source==="history"?"history_schema":source==="spot"?"quote_schema":"fx_schema");
@@ -28,7 +29,7 @@ export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFac
  }catch(e){
   diagnostic=fromError(e);const saved=parse(r.payload);data=safe(check,saved,clock())?saved:null;due=clock()+3600000;
  }
- const done=await q(conn,STORE,data?JSON.stringify(data):null,due,diagnostic?JSON.stringify(diagnostic):null,name,token).first();
+ let done;try{done=await q(conn,STORE,data?JSON.stringify(data):null,due,diagnostic?JSON.stringify(diagnostic):null,name,token).first()}catch{throw tagged(source,"invalid_cache")}
  if(!done)throw tagged(source,"cooldown");
  if(!data)throw tagged(diagnostic?.source,diagnostic?.code,diagnostic?.upstreamStatus);
  return {...data,state:diagnostic?"saved":"fresh",diagnostic}
