@@ -19,10 +19,10 @@ export function retryDelay(status,headers,now){
 }
 function view(row,name,valid,now){
  const d=parse(row[name+"_json"]),data=valid(d)?d:null;
- let state=data?"ok":row[name+"_state"];
+ let state=row[name+"_state"];if(!data&&state==="ok")state="pending";
  if(row.cooldown_until>now&&!data)state="rate_limited";
  if(!data&&row.month===monthOf(now)&&row.used>=LIMIT)state="budget_exhausted";
- if(!data&&row.lock_until>now)state="pending";
+ if(!data&&row.lock_until>now&&state!=="budget_exhausted")state="pending";
  return {data,state,http:row[name+"_http"]??null};
 }
 export async function globalResource(db,name,ttl,load,valid,clock=Date.now,tokenFactory=()=>crypto.randomUUID()){
@@ -58,7 +58,7 @@ export async function globalResource(db,name,ttl,load,valid,clock=Date.now,token
 }
 export async function quotaStatus(db,now=Date.now()){
  if(!db)return {configured:false,available:false,used:null,limit:LIMIT,month:monthOf(now)};
- try{const r=await db.prepare("SELECT month,used,cooldown_until FROM copper_gate_v1 WHERE id=1").first();
+ try{const conn=typeof db.withSession==="function"?db.withSession("first-primary"):db;const r=await conn.prepare("SELECT month,used,cooldown_until FROM copper_gate_v1 WHERE id=1").first();
  return {configured:true,available:!!r,used:r?r.month===monthOf(now)?r.used:0:null,limit:LIMIT,month:monthOf(now),cooldownUntil:r&&r.cooldown_until>now?new Date(r.cooldown_until).toISOString():null}
  }catch{return {configured:true,available:false,used:null,limit:LIMIT,month:monthOf(now)}}
 }
