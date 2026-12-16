@@ -1,7 +1,7 @@
 // V52.9R: isolate preview requests from production cache writes; one shared loader.
 import {tagged,fromError,safeDiagnostic} from "./diagnostics-v529r2.js";
 import {refreshFxHistory,fxCoverage} from "./fx-history-v529r4.js";
-import {DAY,SYMBOLS,normalizeDaily,fxMap,isoDay} from "./multi-asset-v526.js";
+import {DAY,SYMBOLS,normalizeDaily,fxMap,isoDay,summarize} from "./multi-asset-v526.js";
 import {assetHost,PRECIOUS} from "./release-config-v531.js";
 import {sharedMetal} from "./metal-cache-v531.js";
 const inflight=new Map(), recent=new Map(), MAX=7*DAY;
@@ -44,15 +44,26 @@ async function resource(context,name,legacy,check,load,options={}){
  })();
  inflight.set(id,job);try{return await job}finally{if(inflight.get(id)===job)inflight.delete(id)}
 }
-export async function getPreviewRaw(symbol,context){
+export async function getPreviewRaw(symbol,context,days=7305){
  if(!PRECIOUS.includes(symbol)||!context.env?.GOLD_API_KEY||!previewHost(context))throw Error("invalid_symbol_or_key");
+ const short=symbol==="XPT"&&[30,90,365].includes(days);
  const check=d=>d.symbol===symbol&&Array.isArray(d.rows)&&normalizeDaily(d.rows,"1900-01-01","2100-12-31").rows.length>=20;
- const d=await sharedMetal(context.env.COPPER_DB,"history-"+symbol,DAY,(d,now)=>valid(d,now,check),async()=>{
+ // Reuse a recent valid long platinum snapshot before making any short request.
+ // Read-only lookup; do not initiate the 8500-day fetch for short charts.
+ if(short){
+  let old=null;try{const db=context.env.COPPER_DB,conn=typeof db.withSession==="function"?db.withSession("first-primary"):db;old=await conn.prepare("SELECT payload,due,diagnostic FROM metal_cache_v531 WHERE resource=?1").bind("history-XPT").first()}catch{}
+  let saved=null,diag=null;try{saved=JSON.parse(old?.payload)}catch{}try{diag=JSON.parse(old?.diagnostic)}catch{}
+  const now=Date.now(),to=isoDay(now-DAY),from=isoDay(Date.parse(to)-364*DAY);
+  if(valid(saved,now,check)&&now-Date.parse(saved.fetchedAt)<=DAY&&summarize(normalizeDaily(saved.rows,from,to).rows.map(r=>({date:r.date,price:r.priceUsd})),from,to).period.complete)return {...saved,cacheState:"fresh",diagnostic:null};
+  // Respect a previous upstream 429 instead of bypassing it using a different cache.
+  if(old?.due>now&&diag?.upstreamStatus===429)throw tagged("history","upstream_http",429);
+ }
+ const d=await sharedMetal(context.env.COPPER_DB,short?"history-XPT-365":"history-"+symbol,DAY,(d,now)=>valid(d,now,check),async()=>{
   const now=Date.now();
   const u=new URL("https://api.gold-api.com/history"),end=Math.floor(Date.parse(isoDay(now)+"T00:00:00Z")/1000)-1;
-  for(const [k,v] of Object.entries({symbol,startTimestamp:String(end-8500*86400+1),endTimestamp:String(end),groupBy:"day",aggregation:"avg",orderBy:"asc"}))u.searchParams.set(k,v);
+  for(const [k,v] of Object.entries({symbol,startTimestamp:String(end-(short?400:8500)*86400+1),endTimestamp:String(end),groupBy:"day",aggregation:"avg",orderBy:"asc"}))u.searchParams.set(k,v);
   const rows=await upstream(u.toString(),{"x-api-key":context.env.GOLD_API_KEY,Accept:"application/json"},25000,"history");
-  const normalized=normalizeDaily(rows,"1900-01-01","2100-12-31");
+  const normalized=normalizeDaily(rows,isoDay((end-(short?400:8500)*86400+1)*1000),isoDay(end*1000));
   return {symbol,rows:normalized.rows.map(r=>({day:r.date,avg_price:r.priceUsd})),fetchedAt:new Date().toISOString()}
  });return {...d,cacheState:d.state==="saved"?"stale":d.state==="fresh"?"refreshed":"fresh"}
 }

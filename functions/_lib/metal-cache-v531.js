@@ -4,6 +4,8 @@ const names=new Set(["history-XAU","history-XPT","history-XPD","spot-XAU","spot-
 const FX_NAMES=new Set(["fx-history-365","fx-history-1826","fx-history-3652","fx-history-7305"]);
 const FX_DDL="CREATE TABLE IF NOT EXISTS metal_fx_cache_v5313 (\n resource TEXT PRIMARY KEY CHECK(resource IN ('fx-history-365','fx-history-1826','fx-history-3652','fx-history-7305')),\n payload TEXT,\n due INTEGER NOT NULL DEFAULT 0,\n lock_until INTEGER NOT NULL DEFAULT 0,\n token TEXT NOT NULL DEFAULT '',\n diagnostic TEXT\n)";
 const FX_INSERT="INSERT OR IGNORE INTO metal_fx_cache_v5313(resource) VALUES (?1)";
+const PT_DDL="CREATE TABLE IF NOT EXISTS metal_pt_cache_v5321 (resource TEXT PRIMARY KEY CHECK(resource='history-XPT-365'), payload TEXT, due INTEGER NOT NULL DEFAULT 0, lock_until INTEGER NOT NULL DEFAULT 0, token TEXT NOT NULL DEFAULT '', diagnostic TEXT)";
+const PT_INSERT="INSERT OR IGNORE INTO metal_pt_cache_v5321(resource) VALUES (?1)";
 const SELECT="SELECT * FROM metal_cache_v531 WHERE resource=?1";
 const CLAIM="UPDATE metal_cache_v531 SET token=?1,lock_until=?2 WHERE resource=?3 AND due<=?4 AND lock_until<=?4 RETURNING resource";
 const STORE="UPDATE metal_cache_v531 SET payload=?1,due=?2,diagnostic=?3,lock_until=0,token='' WHERE resource=?4 AND token=?5 RETURNING resource";
@@ -11,11 +13,11 @@ const parse=s=>{try{return JSON.parse(s)}catch{return null}},q=(db,s,...a)=>db.p
 function safe(check,d,now){try{return !!d&&check(d,now)}catch{return false}}
 export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFactory=()=>crypto.randomUUID()){
  const source=name.startsWith("history-")?"history":name.startsWith("spot-")?"spot":"fx";
- const fxHistory=FX_NAMES.has(name);
- if(!db||(!names.has(name)&&!fxHistory))throw tagged(source,"invalid_cache");
+ const fxHistory=FX_NAMES.has(name),ptShort=name==="history-XPT-365";
+ if(!db||(!names.has(name)&&!fxHistory&&!ptShort))throw tagged(source,"invalid_cache");
  const conn=typeof db.withSession==="function"?db.withSession("first-primary"):db;
  // Separate table; existing precious/copper rows never changed.
- const sql=s=>fxHistory?s.replace("metal_cache_v531","metal_fx_cache_v5313"):s;
+ const sql=s=>fxHistory?s.replace("metal_cache_v531","metal_fx_cache_v5313"):ptShort?s.replace("metal_cache_v531","metal_pt_cache_v5321"):s;
  const view=(r,now)=>{
   const data=parse(r?.payload),diag=parse(r?.diagnostic);
   if(safe(check,data,now))return {...data,state:diag?"saved":"cached",diagnostic:diag?safeDiagnostic(diag):null};
@@ -23,8 +25,8 @@ export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFac
  };
  const readRow=async()=>{try{return await q(conn,sql(SELECT),name).first()}catch{throw tagged(source,"invalid_cache")}};
  let r=null;
- try{r=await readRow()}catch(e){if(!fxHistory)throw e}
- if(!r&&fxHistory){try{await conn.prepare(FX_DDL).run();await q(conn,FX_INSERT,name).run();r=await readRow()}catch{throw tagged(source,"invalid_cache")}}
+ try{r=await readRow()}catch(e){if(!fxHistory&&!ptShort)throw e}
+ if(!r&&(fxHistory||ptShort)){try{await conn.prepare(ptShort?PT_DDL:FX_DDL).run();await q(conn,ptShort?PT_INSERT:FX_INSERT,name).run();r=await readRow()}catch{throw tagged(source,"invalid_cache")}}
  if(!r)throw tagged(source,"invalid_cache");
  let now=clock();
  if(r.due>now||r.lock_until>now)return view(r,now);
