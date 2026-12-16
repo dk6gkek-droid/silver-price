@@ -8,7 +8,7 @@ const date=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinit
 const stamp=(v,days)=>typeof v==="string"&&Number.isFinite(Date.parse(v))&&Date.parse(v)<=Date.now()+600000&&Date.now()-Date.parse(v)<=days*DAY;
 const safeDiag=d=>d&&typeof d==="object"?{source:["spot","history","fx","internal"].includes(d.source)?d.source:"internal",code:["network_error","redirect_blocked","timeout","upstream_http","invalid_json","body_read_error","body_too_large","quote_schema","history_schema","fx_schema","cooldown","invalid_cache","no_observations","unknown"].includes(d.code)?d.code:"unknown",upstreamStatus:Number.isInteger(d.upstreamStatus)&&d.upstreamStatus>=300&&d.upstreamStatus<=599?d.upstreamStatus:null}:null;
 const jobs=[...["XAU","HG","XPT"].map(symbol=>({kind:"quote",symbol,path:"/api/market-quote-v526?symbol="+symbol})),...["XAU","XPT"].flatMap(symbol=>[{kind:"history",symbol,currency:"KRW",days:365,path:"/api/asset-history-v526?symbol="+symbol+"&currency=KRW&days=365"},{kind:"history",symbol,currency:"USD",days:7305,path:"/api/asset-history-v526?symbol="+symbol+"&currency=USD&days=7305"}]),{kind:"pair",days:7305,path:"/api/gold-platinum-v529?days=7305"}];
-const copperJobs=[jobs[1],{kind:"copper",symbol:"HG",path:"/api/copper-unit-v529r5"}];
+const copperJobs=[{kind:"copperR7",symbol:"HG",path:"/api/copper-unit-v529r5"}];
 const focusedJobs=[jobs[1],{kind:"fx",symbol:"USD/KRW",path:"/api/fx-status-v529r4"}];
 function period(d,j){
  const p=d.period;
@@ -18,6 +18,11 @@ function period(d,j){
  return {requestedFrom:p.requestedFrom,requestedTo:p.requestedTo,actualFrom:p.actualFrom,actualTo:p.actualTo,observations:p.observations,maxGapDays:p.maxGapDays,complete:p.complete};
 }
 function validate(d,j){
+ if(j.kind==="copperR7"){
+  if(d.version!=="v529r7"||!["pass","pending"].includes(d.status)||typeof d.keyConfigured!=="boolean"||typeof d.conversion!=="boolean"||!d.history||d.nativeUnit!=="USD/lb")throw Error("copper_r7_contract");
+  if(d.status==="pass"&&(!d.keyConfigured||d.delayMinutes!==15||d.spotState!=="ok"||d.historyState!=="ok"||!d.conversion||!d.history.coverage||d.history.observations<15||d.history.matchedObservations<15))throw Error("copper_r7_pass");
+  return {status:d.status,keyConfigured:d.keyConfigured,spotState:d.spotState,spotHttp:d.spotHttp,historyState:d.historyState,historyHttp:d.historyHttp,delayMinutes:d.delayMinutes,nativeUnit:d.nativeUnit,quoteAt:d.quoteAt,fxDate:d.fxDate,conversion:d.conversion,history:d.history};
+ }
  if(j.kind==="copper"){
   if(d.version!=="v529r5")throw Error("version");
   if(d.status==="alternative_pending"&&d.diagnostic)return {status:"alternative_pending",diagnostic:safeDiag(d.diagnostic)};
@@ -58,7 +63,7 @@ let report=null,busy=false;
 async function run(mode="full"){
  const selected=mode==="copper"?copperJobs:mode==="focused"?focusedJobs:jobs;
  if(busy)return;if(!/^[a-z0-9-]+\.silver-price\.pages\.dev$/.test(location.hostname)||location.protocol!=="https:"){$("qa-status").textContent="실제 실버투데이 Preview 주소에서만 실행할 수 있습니다.";return}
- busy=true;$("qa-run").disabled=true;$("qa-focused").disabled=true;$("qa-copper").disabled=true;$("qa-copy").disabled=true;report={version:"v529r5",mode,host:location.hostname,startedAt:new Date().toISOString(),results:[]};
+ busy=true;$("qa-run").disabled=true;$("qa-focused").disabled=true;$("qa-copper").disabled=true;$("qa-copy").disabled=true;report={version:"v529r7",mode,host:location.hostname,startedAt:new Date().toISOString(),results:[]};
  for(const [i,j] of selected.entries()){
  $("qa-status").textContent=(i+1)+"/"+selected.length+" 검사 중";
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),75000);
@@ -68,7 +73,7 @@ async function run(mode="full"){
  if(result.http===404||result.http===401||result.http===429||result.diagnostic?.upstreamStatus===429||result.priceDiagnostic?.upstreamStatus===429||result.fxDiagnostic?.upstreamStatus===429||result.goldDiagnostic?.upstreamStatus===429||result.platinumDiagnostic?.upstreamStatus===429){report.stoppedEarly=true;break}
  }
  report.finishedAt=new Date().toISOString();report.pass=report.results.filter(x=>x.status==="pass").length;report.alternativePass=report.results.filter(x=>x.status==="alternative_pass").length;report.pending=report.results.length-report.pass-report.alternativePass;
- $("qa-output").textContent=JSON.stringify(report,null,2);$("qa-status").textContent="검사 종료 · 통과 "+report.pass+" / 확인 필요 "+report.pending+" · 대체 공급사 통과 "+report.alternativePass+" · 기존 Gold API 구리 단위 미확정";$("qa-copy").disabled=false;$("qa-run").disabled=false;$("qa-focused").disabled=false;$("qa-copper").disabled=false;busy=false;
+ $("qa-output").textContent=JSON.stringify(report,null,2);$("qa-status").textContent="검사 종료 · 통과 "+report.pass+" / 확인 필요 "+report.pending+" · 대체 공급사 통과 "+report.alternativePass+" · 구리 R7은 독립 공급사 검수";$("qa-copy").disabled=false;$("qa-run").disabled=false;$("qa-focused").disabled=false;$("qa-copper").disabled=false;busy=false;
 }
 $("qa-run").addEventListener("click",()=>run("full"));$("qa-focused").addEventListener("click",()=>run("focused"));$("qa-copper").addEventListener("click",()=>run("copper"));$("qa-copy").addEventListener("click",async()=>{if(!report)return;try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));$("qa-status").textContent="검수 결과 복사 완료"}catch{$("qa-status").textContent="아래 결과를 선택해서 복사해 주세요."}});
 })();

@@ -6,8 +6,8 @@ const validTime=v=>typeof v==="string"&&/T/.test(v)&&/(Z|[+-]\d\d:\d\d)$/.test(v
 const day=t=>new Date(t).toISOString().slice(0,10);
 export function copperSpot(raw,now){
  const p=decimal(raw?.price),t=validTime(raw?.computed_at);
- if(raw?.symbol!=="HG"||raw?.quote_currency!=="USD"||raw?.unit!=="pound"||raw?.contract_type!=="spot"||raw?.is_stale!==false||!good(p)||!Number.isFinite(t)||t>now+60000||now-t>60*60000)throw Error("spot_contract");
- if(raw.delayed_minutes!=null&&raw.delayed_minutes!==15)throw Error("delay_contract");
+ if(!["HG","HG-USD-SPOT"].includes(raw?.symbol)||raw?.quote_currency!=="USD"||raw?.unit!=="pound"||raw?.contract_type!=="spot"||raw?.is_stale!==false||!good(p)||!Number.isFinite(t)||t>now+60000||now-t>60*60000)throw Error("spot_contract");
+ if(raw.delayed_minutes!==15)throw Error("delay_contract");
  return {usdPerLb:p,updatedAt:new Date(t).toISOString(),delayMinutes:15};
 }
 export function copperKrw(p,rate){
