@@ -1,7 +1,7 @@
-import {METALS,releaseMode,normalizedPath} from "./release-config-v531.js";
+import {METALS,releaseMode,normalizedPath,copperAllowed,visibleMetals} from "./release-config-v531.js";
 const assets=new Set(METALS.map(([p])=>"/"+p)),apis=new Set(["/api/market-quote-v526","/api/asset-history-v526","/api/gold-platinum-v529"]),diagnostics=new Set(["/api/copper-unit-v529r5","/api/fx-status-v529r4","/market-preview-v529r","/market-preview-v529r.js"]);
-const links=METALS.map(([p,n])=>'<a class="chip" href="/'+p+'">'+n+' 시세 →</a>').join(" ");
-const nav=METALS.map(([p,n])=>'<li><a href="/'+p+'">'+n+' 시세</a></li>').join("");
+const linksFor=metals=>metals.map(([p,n])=>'<a class="chip" href="/'+p+'">'+n+' 시세 →</a>').join(" ");
+const navFor=metals=>metals.map(([p,n])=>'<li><a href="/'+p+'">'+n+' 시세</a></li>').join("");
 const blocked=()=>new Response("Not Found",{status:404,headers:{"Cache-Control":"private,no-store","X-Robots-Tag":"noindex, nofollow","Content-Type":"text/plain; charset=utf-8"}});
 function transform(r,rw,robots){
  const h=new Headers(r.headers);h.delete("Content-Length");h.delete("ETag");h.set("Cache-Control","private,no-store");
@@ -11,6 +11,8 @@ function transform(r,rw,robots){
 export async function releaseRequest(c,legacy){
  const url=new URL(c.request.url),p=normalizedPath(url.pathname),mode=releaseMode(c),asset=assets.has(p),api=apis.has(p);
  if((asset||api)&&mode==="off")return blocked();
+ if(p==="/copper-price"&&!copperAllowed(c))return blocked();
+ const metals=visibleMetals(c),links=linksFor(metals),nav=navFor(metals);
  if(diagnostics.has(p)&&mode!=="preview")return blocked();
  if((p.startsWith("/sql/")||p.startsWith("/docs/"))&&mode!=="preview")return blocked();
  const r=await legacy(c);
@@ -19,7 +21,7 @@ export async function releaseRequest(c,legacy){
   const h=new Headers(r.headers);h.set("X-Robots-Tag","noindex, nofollow");return new Response(r.body,{status:r.status,headers:h})
  }
  if(p==="/sitemap.xml"&&mode==="live"){
-  const body=await r.text(),add=METALS.map(([k])=>"  <url><loc>https://silver-today.com/"+k+"</loc></url>").join("\n");
+  const body=await r.text(),add=metals.map(([k])=>"  <url><loc>https://silver-today.com/"+k+"</loc></url>").join("\n");
   const h=new Headers(r.headers);h.delete("Content-Length");h.delete("ETag");h.set("Cache-Control","no-cache");return new Response(body.replace("</urlset>",add+"\n</urlset>"),{status:r.status,headers:h});
  }
  if(!r.headers.get("content-type")?.includes("text/html"))return r;
@@ -28,6 +30,12 @@ export async function releaseRequest(c,legacy){
   rw.on('meta[name="robots"]',{element(e){e.setAttribute("content",live?"index,follow":"noindex,nofollow")}});
   rw.on(".pagehead .preview",{element(e){if(mode==="stage")e.setInnerContent("정식 출시 전 최종 확인 · 검색 색인 제외");else if(live)e.remove()}});
   if(mode!=="preview")rw.on(".asset-preview-link",{element(e){e.remove()}});
+  if(!copperAllowed(c))rw.on('a[href="/copper-price"]',{element(e){e.remove()}});
+  // Hold the selected third-party historical illustration until its reuse rights are established.
+  if(mode!=="preview"&&p==="/platinum-price"&&c.env?.PLATINUM_WB_APPROVED!=="1"){
+   rw.on(".pt-history",{element(e){e.remove()}});
+   rw.on(".pt-live",{element(e){e.setAttribute("id","comparison")}});
+  }
   return transform(r,rw,live?null:"noindex, nofollow");
  }
  if((mode==="live"||mode==="preview")&&(p==="/"||p==="/index")){
@@ -36,7 +44,7 @@ export async function releaseRequest(c,legacy){
   return transform(r,rw,mode==="preview"?"noindex, nofollow":null);
  }
  if((mode==="live"||mode==="preview")&&p==="/data-sources"){
-  const rw=new HTMLRewriter();rw.on("main",{element(e){e.append('<section class="section"><h2>금·백금·팔라듐·구리 시세</h2><p>금·백금·팔라듐은 <a href="https://gold-api.com/">Gold API</a> USD/트로이온스와 <a href="https://frankfurter.dev/">Frankfurter</a> 참고환율을 사용합니다. 현재가 캐시 1시간, 과거 일별 평균 24시간 기준이며 원화 과거값은 같은 UTC 날짜의 환율만 사용합니다.</p><p>구리는 <a href="https://goldprice.dev/">goldprice.dev</a> 15분 지연 USD/lb 국제 현물 참고가격을 사용합니다. 1lb=453.59237g, 현재가 캐시 15분, 최근 30일 확정 일봉 캐시 6시간 기준입니다. 국내 폐동 매입가격이 아니며 세금 및 수수료를 포함하지 않습니다.</p><p>캐시 갱신은 요청 시 수행하며 휴장·자료 누락·장애·호출 제한 시 최신 시세가 표시되지 않을 수 있습니다.</p><p>'+links+'</p></section>',{html:true})}});
+  const rw=new HTMLRewriter();rw.on("main",{element(e){e.append('<section class="section"><h2>신규 금속 시세</h2><p>금·백금·팔라듐은 <a href="https://gold-api.com/">Gold API</a> USD/트로이온스와 <a href="https://frankfurter.dev/">Frankfurter</a> 참고환율을 사용합니다. 현재가 캐시 1시간, 과거 일별 평균 24시간 기준이며 원화 과거값은 같은 UTC 날짜의 환율만 사용합니다.</p>'+(copperAllowed(c)?'<p>구리는 <a href="https://goldprice.dev/">goldprice.dev</a> 15분 지연 USD/lb 국제 현물 참고가격을 사용합니다. 1lb=453.59237g, 현재가 캐시 15분, 최근 30일 확정 일봉 캐시 6시간 기준입니다. 국내 폐동 매입가격이 아니며 세금 및 수수료를 포함하지 않습니다.</p>':'')+'<p>캐시 갱신은 요청 시 수행하며 휴장·자료 누락·장애·호출 제한 시 최신 시세가 표시되지 않을 수 있습니다.</p><p>'+links+'</p></section>',{html:true})}});
   return transform(r,rw,mode==="preview"?"noindex, nofollow":null);
  }
  return r
