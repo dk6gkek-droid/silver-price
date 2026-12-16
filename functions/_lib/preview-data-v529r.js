@@ -2,12 +2,10 @@
 import {tagged,fromError,safeDiagnostic} from "./diagnostics-v529r2.js";
 import {refreshFxHistory,fxCoverage} from "./fx-history-v529r4.js";
 import {DAY,SYMBOLS,normalizeDaily,fxMap,isoDay} from "./multi-asset-v526.js";
+import {assetHost,PRECIOUS} from "./release-config-v531.js";
+import {sharedMetal} from "./metal-cache-v531.js";
 const inflight=new Map(), recent=new Map(), MAX=7*DAY;
-export function previewHost(context){
- try{const host=new URL(context.request.url).hostname.toLowerCase();
- return context.env?.MULTI_ASSET_PREVIEW_ENABLED==="1"&&/^[a-z0-9-]+\.silver-price\.pages\.dev$/.test(host)?host:null
- }catch{return null}
-}
+export function previewHost(context){return assetHost(context)}
 function key(host,name){return new Request("https://"+host+"/__edgecache/v529r-"+name)}
 const legacyKey=name=>new Request("https://silver-today.com/__edgecache/"+name);
 async function read(k){try{const r=await caches.default.match(k);return r?await r.json():null}catch{return null}}
@@ -47,14 +45,16 @@ async function resource(context,name,legacy,check,load,options={}){
  inflight.set(id,job);try{return await job}finally{if(inflight.get(id)===job)inflight.delete(id)}
 }
 export async function getPreviewRaw(symbol,context){
- if(!SYMBOLS.includes(symbol)||symbol==="HG"||!context.env?.GOLD_API_KEY)throw Error("invalid_symbol_or_key");
+ if(!PRECIOUS.includes(symbol)||!context.env?.GOLD_API_KEY||!previewHost(context))throw Error("invalid_symbol_or_key");
  const check=d=>d.symbol===symbol&&Array.isArray(d.rows)&&normalizeDaily(d.rows,"1900-01-01","2100-12-31").rows.length>=20;
- return resource(context,"history-"+symbol,"raw-"+symbol+"-8500-v36",check,async now=>{
+ const d=await sharedMetal(context.env.COPPER_DB,"history-"+symbol,DAY,(d,now)=>valid(d,now,check),async()=>{
+  const now=Date.now();
   const u=new URL("https://api.gold-api.com/history"),end=Math.floor(Date.parse(isoDay(now)+"T00:00:00Z")/1000)-1;
   for(const [k,v] of Object.entries({symbol,startTimestamp:String(end-8500*86400+1),endTimestamp:String(end),groupBy:"day",aggregation:"avg",orderBy:"asc"}))u.searchParams.set(k,v);
   const rows=await upstream(u.toString(),{"x-api-key":context.env.GOLD_API_KEY,Accept:"application/json"},25000,"history");
-  return {symbol,rows,fetchedAt:new Date().toISOString()}
- })
+  const normalized=normalizeDaily(rows,"1900-01-01","2100-12-31");
+  return {symbol,rows:normalized.rows.map(r=>({day:r.date,avg_price:r.priceUsd})),fetchedAt:new Date().toISOString()}
+ });return {...d,cacheState:d.state==="saved"?"stale":d.state==="fresh"?"refreshed":"fresh"}
 }
 export async function getPreviewFx(context){
  const check=d=>Array.isArray(d.rows)&&fxMap(d.rows).size>=20;

@@ -2,6 +2,7 @@ import {fromError} from "../_lib/diagnostics-v529r2.js";
 // V52.6 opt-in preview: reuse legacy raw and FX caches without modifying legacy APIs.
 import {previewHost,getPreviewRaw,getPreviewFx} from "../_lib/preview-data-v529r.js";
 import {DAY,ASSETS,SYMBOLS,PERIODS,windowDates,localSeries,summarize,sampleRows} from "../_lib/multi-asset-v526.js";
+import {PRECIOUS} from "../_lib/release-config-v531.js";
 const fail=(error,status,diagnostic=null)=>Response.json({version:"v526",error,...(diagnostic?{diagnostic}:{})},{status,headers:{"Cache-Control":"no-store"}});
 export async function onRequestGet(context){
  const env=context.env||{};
@@ -9,7 +10,7 @@ export async function onRequestGet(context){
  const p=new URL(context.request.url).searchParams,keys=[...p.keys()];
  if(keys.some(k=>!["symbol","currency","days"].includes(k))||new Set(keys).size!==keys.length)return fail("invalid_request",400);
  const symbol=p.get("symbol"),currency=p.get("currency")||"KRW",dayText=p.get("days")||"365",days=Number(dayText);
- if(!SYMBOLS.includes(symbol)||!["USD","KRW"].includes(currency)||!PERIODS.includes(days)||String(days)!==dayText)return fail("invalid_asset_currency_period",400);
+ if(!PRECIOUS.includes(symbol)||!["USD","KRW"].includes(currency)||!PERIODS.includes(days)||String(days)!==dayText)return fail("invalid_asset_currency_period",400);
  if(!ASSETS[symbol].nativeUnit)return fail("unit_unverified",409);
  const allowed=new Set(String(env.MULTI_ASSET_HISTORY_SYMBOLS||"").split(",").map(s=>s.trim()).filter(s=>SYMBOLS.includes(s)));
  if(!allowed.has(symbol))return fail("history_not_enabled_for_symbol",403);

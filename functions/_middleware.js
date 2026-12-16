@@ -52,7 +52,7 @@ function build(kind,current,premium,longterm,history){
  }
  return {values,html,styles,addNote};
 }
-export async function onRequest(context){
+async function legacyRequest(context){
  const request=context.request,url=new URL(request.url);
  const response=await context.next();
  if(request.method!=="GET")return response;
@@ -73,3 +73,6 @@ export async function onRequest(context){
   return rewriter.transform(new Response(response.body,{status:response.status,statusText:response.statusText,headers}));
  }catch{return response}
 }
+
+import {releaseRequest} from "./_lib/release-v531.js";
+export async function onRequest(context){return releaseRequest(context,legacyRequest)}

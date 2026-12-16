@@ -96,9 +96,9 @@ async function verifyPage(first){
 
 let report=null,busy=false;
 async function run(mode="full"){
- const selected=mode==="palladium"?palladiumJobs:mode==="copper"?copperJobs:mode==="focused"?focusedJobs:regressionJobs;
+ const selected=mode==="integrated"?[...regressionJobs,...palladiumJobs]:mode==="palladium"?palladiumJobs:mode==="copper"?copperJobs:mode==="focused"?focusedJobs:regressionJobs;
  if(busy)return;if(!/^[a-z0-9-]+\.silver-price\.pages\.dev$/.test(location.hostname)||location.protocol!=="https:"){$("qa-status").textContent="실제 실버투데이 Preview 주소에서만 실행할 수 있습니다.";return}
- busy=true;$("qa-run").disabled=true;$("qa-focused").disabled=true;$("qa-copper").disabled=true;$("qa-palladium").disabled=true;$("qa-copy").disabled=true;report={version:"v530",mode,host:location.hostname,startedAt:new Date().toISOString(),results:[]};
+ busy=true;$("qa-run").disabled=true;$("qa-focused").disabled=true;$("qa-copper").disabled=true;$("qa-palladium").disabled=true;$("qa-integrated").disabled=true;$("qa-copy").disabled=true;report={version:"v531",mode,host:location.hostname,startedAt:new Date().toISOString(),results:[]};
  for(const [i,j] of selected.entries()){
  $("qa-status").textContent=(i+1)+"/"+selected.length+" 검사 중";
  const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),75000);
@@ -109,8 +109,9 @@ async function run(mode="full"){
  }
  if(mode==="copper"&&report.results[0]){ $("qa-status").textContent="실제 페이지 및 캐시 재사용 확인 중";report.results.push(...await verifyPage(report.results[0])); }
  report.finishedAt=new Date().toISOString();report.pass=report.results.filter(x=>x.status==="pass").length;report.alternativePass=report.results.filter(x=>x.status==="alternative_pass").length;report.pending=report.results.length-report.pass-report.alternativePass;
- $("qa-output").textContent=JSON.stringify(report,null,2);$("qa-status").textContent="검사 종료 · 통과 "+report.pass+" / 확인 필요 "+report.pending+" · V53.0 개발 검수";$("qa-copy").disabled=false;$("qa-run").disabled=false;$("qa-focused").disabled=false;$("qa-copper").disabled=false;$("qa-palladium").disabled=false;busy=false;
+ $("qa-output").textContent=JSON.stringify(report,null,2);$("qa-status").textContent="검사 종료 · 통과 "+report.pass+" / 확인 필요 "+report.pending+" · V53.1 출시 후보 검수";$("qa-copy").disabled=false;$("qa-run").disabled=false;$("qa-focused").disabled=false;$("qa-copper").disabled=false;$("qa-palladium").disabled=false;$("qa-integrated").disabled=false;busy=false;
 }
+$("qa-integrated").addEventListener("click",()=>run("integrated"));
 $("qa-palladium").addEventListener("click",()=>run("palladium"));
 $("qa-run").addEventListener("click",()=>run("full"));$("qa-focused").addEventListener("click",()=>run("focused"));$("qa-copper").addEventListener("click",()=>run("copper"));$("qa-copy").addEventListener("click",async()=>{if(!report)return;try{await navigator.clipboard.writeText(JSON.stringify(report,null,2));$("qa-status").textContent="검수 결과 복사 완료"}catch{$("qa-status").textContent="아래 결과를 선택해서 복사해 주세요."}});
 })();
