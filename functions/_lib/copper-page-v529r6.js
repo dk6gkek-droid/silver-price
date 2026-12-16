@@ -44,7 +44,7 @@ export async function renderCopper(context,response){
  try{const d=await loadCopper(context),v=display(d),rw=new HTMLRewriter();
  rw.on("#cu-live",{element(e){e.setInnerContent(v.quote,{html:true})}});
  rw.on("#cu-chart-panels",{element(e){e.setInnerContent(v.panels,{html:true})}});
- rw.on("#cu-market-state",{element(e){e.setAttribute("data-version","v529r8");e.setAttribute("data-spot",d.spotState);e.setAttribute("data-history",d.historyState);e.setAttribute("data-rows",String(d.rows.length));e.setAttribute("data-krw",d.krw?"yes":"no")}});
+ rw.on("#cu-market-state",{element(e){e.setAttribute("data-version","v529r9");e.setAttribute("data-spot",d.spotState);e.setAttribute("data-history",d.historyState);e.setAttribute("data-rows",String(d.rows.length));e.setAttribute("data-krw",d.krw?"yes":"no")}});
  const h=new Headers(response.headers);h.set("Cache-Control","private,no-store");h.delete("ETag");h.delete("Content-Length");h.set("X-Robots-Tag","noindex, nofollow");
  return rw.transform(new Response(response.body,{status:response.status,statusText:response.statusText,headers:h}))}catch{return response}
 }

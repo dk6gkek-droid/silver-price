@@ -58,7 +58,7 @@ export async function globalResource(db,name,ttl,load,valid,clock=Date.now,token
 }
 export async function quotaStatus(db,now=Date.now()){
  if(!db)return {configured:false,available:false,used:null,limit:LIMIT,month:monthOf(now)};
- try{const conn=typeof db.withSession==="function"?db.withSession("first-primary"):db;const r=await conn.prepare("SELECT month,used,cooldown_until FROM copper_gate_v1 WHERE id=1").first();
- return {configured:true,available:!!r,used:r?r.month===monthOf(now)?r.used:0:null,limit:LIMIT,month:monthOf(now),cooldownUntil:r&&r.cooldown_until>now?new Date(r.cooldown_until).toISOString():null}
+ try{const conn=typeof db.withSession==="function"?db.withSession("first-primary"):db;const r=await conn.prepare("SELECT month,used,cooldown_until,spot_due,history_due,lock_until FROM copper_gate_v1 WHERE id=1").first();
+ return {configured:true,available:!!r,used:r?r.month===monthOf(now)?r.used:0:null,limit:LIMIT,month:monthOf(now),cooldownUntil:r&&r.cooldown_until>now?new Date(r.cooldown_until).toISOString():null,refreshDue:{spot:r?.spot_due??null,history:r?.history_due??null},lockActive:!!r&&r.lock_until>now}
  }catch{return {configured:true,available:false,used:null,limit:LIMIT,month:monthOf(now)}}
 }
