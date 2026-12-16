@@ -1,6 +1,7 @@
 import {fromError,tagged} from "../_lib/diagnostics-v529r2.js";
 // V52.6 opt-in preview: reuse legacy raw and FX caches without modifying legacy APIs.
-import {previewHost,getPreviewRaw,getPreviewFx} from "../_lib/preview-data-v529r.js";
+import {previewHost,getPreviewRaw} from "../_lib/preview-data-v529r.js";
+import {getChartFx} from "../_lib/chart-fx-v5313.js";
 import {DAY,ASSETS,SYMBOLS,PERIODS,windowDates,localSeries,summarize,sampleRows} from "../_lib/multi-asset-v526.js";
 import {PRECIOUS} from "../_lib/release-config-v531.js";
 const fail=(error,status,diagnostic=null)=>Response.json({version:"v526",error,...(diagnostic?{diagnostic}:{})},{status,headers:{"Cache-Control":"no-store"}});
@@ -20,11 +21,11 @@ export async function onRequestGet(context){
  try{
   const now=Date.now(),{from,to}=windowDates(days,now);
   const scoped=async(source,job)=>{try{return await job()}catch(e){if(e?.diagnostic)throw e;throw tagged(source,"unknown")}};
-  const [raw,fx]=await Promise.all([scoped("history",()=>getPreviewRaw(symbol,context)),currency==="KRW"?scoped("fx",()=>getPreviewFx(context)):Promise.resolve({rows:[],state:"not_required",fetchedAt:null})]);
+  const [raw,fx]=await Promise.all([scoped("history",()=>getPreviewRaw(symbol,context)),currency==="KRW"?scoped("fx",()=>getChartFx(context,days)):Promise.resolve({rows:[],state:"not_required",fetchedAt:null})]);
   const t=Date.parse(raw?.fetchedAt);
   if(!Array.isArray(raw?.rows)||!Number.isFinite(t)||t>now+600000||now-t>7*DAY)throw tagged("history","invalid_cache");
   const s=localSeries(symbol,raw.rows,fx.rows,currency,from,to),stats=summarize(s.rows,from,to);
-  if(!s.rows.length)return fail("no_valid_observations",502);
+  if(!s.rows.length)return fail("no_valid_observations",502,{source:currency==="KRW"?"fx":"history",code:"no_observations",upstreamStatus:null});
   return Response.json({version:"v526",symbol,currency,unit:s.unit,basis:"Daily average reference prices in native unit; KRW conversion uses same UTC-date USD/KRW rate, no forward fill; price change only, excludes fees and income",generatedAt:new Date().toISOString(),source:{price:"Gold API",fx:currency==="KRW"?"Frankfurter":null},dataStatus:{price:raw.cacheState||"miss",priceFetchedAt:raw.fetchedAt,fx:fx.state,fxFetchedAt:fx.fetchedAt??null,priceDiagnostic:raw.diagnostic??null,fxDiagnostic:fx.diagnostic??null},quality:s.quality,...stats,sampling:days<=370?"daily":"last matched observation each month plus first",points:sampleRows(s.rows,days)},{headers:{"Cache-Control":"private,no-store"}});
  }catch(e){return fail("asset_history_unavailable",502,fromError(e))}
 }
