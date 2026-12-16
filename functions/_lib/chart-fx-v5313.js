@@ -11,17 +11,26 @@ export function sufficient(d,now,days){
  const {from,to}=dates(now,days),points=rowsFrom(fxMap(d.rows)).filter(r=>r.date>=from&&r.date<=to).map(r=>({date:r.date,price:r.rate}));
  return summarize(points,from,to).period.complete;
 }
+export function fxWindows(from,to){
+ const result=[];for(let t=Date.parse(from);t<=Date.parse(to);t+=1900*DAY)result.push([isoDay(t),isoDay(Math.min(Date.parse(to),t+1899*DAY))]);return result;
+}
+export async function requestBoundedFx(from,to,request=requestFx){
+ const parts=await Promise.all(fxWindows(from,to).map(([a,b])=>request(a,b)));
+ const m=new Map();for(const part of parts)for(const [d,v] of part){if(m.has(d)&&m.get(d)!==v)throw tagged("fx","fx_schema");m.set(d,v)}return m;
+}
 export async function refreshRange(now,days,saved,request=requestFx){
  const {from,to}=dates(now,days),padding=isoDay(Date.parse(from)-35*DAY);
  const old=fxMap(saved?.rows),last=[...old.keys()].filter(d=>d<=to).sort().at(-1);
  const incremental=sufficient(saved,now,days)&&!!last;
  const start=incremental?isoDay(Math.max(Date.parse(padding),Date.parse(last)-34*DAY)):padding;
- const incoming=await request(start,to);
+ const incoming=await requestBoundedFx(start,to,request);
  if(incremental)for(const d of old.keys())if(d>=start&&d<=to&&!incoming.has(d))throw tagged("fx","fx_schema");
  const merged=new Map(incremental?[...old].filter(([d])=>d>=padding&&d<=to):[]);
  for(const [d,v] of incoming)merged.set(d,v);
  const result={rows:rowsFrom(merged),fetchedAt:new Date(now).toISOString(),refreshMode:incremental?"incremental":"full",refreshFrom:start,refreshTo:to};
- if(!sufficient(result,now,days))throw tagged("fx","fx_schema");return result;
+ if(!sufficient(result,now,days))throw tagged("fx","fx_schema");
+ // If a full reload was necessary, preserve overlapping observed dates.
+ if(!incremental)for(const d of old.keys())if(d>=padding&&d<=to&&!merged.has(d))throw tagged("fx","fx_schema");return result;
 }
 export async function getChartFx(context,days){
  const bucket=bucketDays(days);

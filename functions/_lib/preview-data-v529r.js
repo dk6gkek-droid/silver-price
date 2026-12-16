@@ -4,6 +4,7 @@ import {refreshFxHistory,fxCoverage} from "./fx-history-v529r4.js";
 import {DAY,SYMBOLS,normalizeDaily,fxMap,isoDay,summarize} from "./multi-asset-v526.js";
 import {assetHost,PRECIOUS} from "./release-config-v531.js";
 import {sharedMetal} from "./metal-cache-v531.js";
+import {planHistory,mergeHistory} from "./history-refresh-v533.js";
 const inflight=new Map(), recent=new Map(), MAX=7*DAY;
 export function previewHost(context){return assetHost(context)}
 function key(host,name){return new Request("https://"+host+"/__edgecache/v529r-"+name)}
@@ -58,13 +59,12 @@ export async function getPreviewRaw(symbol,context,days=7305){
   // Respect a previous upstream 429 instead of bypassing it using a different cache.
   if(old?.due>now&&diag?.upstreamStatus===429)throw tagged("history","upstream_http",429);
  }
- const d=await sharedMetal(context.env.COPPER_DB,short?"history-XPT-365":"history-"+symbol,DAY,(d,now)=>valid(d,now,check),async()=>{
-  const now=Date.now();
-  const u=new URL("https://api.gold-api.com/history"),end=Math.floor(Date.parse(isoDay(now)+"T00:00:00Z")/1000)-1;
-  for(const [k,v] of Object.entries({symbol,startTimestamp:String(end-(short?400:8500)*86400+1),endTimestamp:String(end),groupBy:"day",aggregation:"avg",orderBy:"asc"}))u.searchParams.set(k,v);
+ const d=await sharedMetal(context.env.COPPER_DB,short?"history-XPT-365":"history-"+symbol,DAY,(d,now)=>valid(d,now,check),async saved=>{
+  const now=Date.now(),plan=planHistory(symbol,short,saved,now);
+  const u=new URL("https://api.gold-api.com/history"),end=Math.floor(Date.parse(plan.to+"T00:00:00Z")/1000)+86399;
+  for(const [k,v] of Object.entries({symbol,startTimestamp:String(Math.floor(Date.parse(plan.start+"T00:00:00Z")/1000)),endTimestamp:String(end),groupBy:"day",aggregation:"avg",orderBy:"asc"}))u.searchParams.set(k,v);
   const rows=await upstream(u.toString(),{"x-api-key":context.env.GOLD_API_KEY,Accept:"application/json"},25000,"history");
-  const normalized=normalizeDaily(rows,isoDay((end-(short?400:8500)*86400+1)*1000),isoDay(end*1000));
-  return {symbol,rows:normalized.rows.map(r=>({day:r.date,avg_price:r.priceUsd})),fetchedAt:new Date().toISOString()}
+  return mergeHistory(symbol,plan,rows,Date.now())
  });return {...d,cacheState:d.state==="saved"?"stale":d.state==="fresh"?"refreshed":"fresh"}
 }
 export async function getPreviewFx(context){

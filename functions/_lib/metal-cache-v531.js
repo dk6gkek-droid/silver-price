@@ -40,7 +40,7 @@ export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFac
  }catch(e){
   diagnostic=fromError(e);const saved=parse(r.payload);data=safe(check,saved,clock())?saved:null;due=clock()+3600000;
  }
- let done;try{done=await q(conn,sql(STORE),data?JSON.stringify(data):null,due,diagnostic?JSON.stringify(diagnostic):null,name,token).first()}catch{throw tagged(source,"invalid_cache")}
+ let done;try{done=await q(conn,sql(STORE),data?JSON.stringify(data):diagnostic?r.payload:null,due,diagnostic?JSON.stringify(diagnostic):null,name,token).first()}catch{throw tagged(source,"invalid_cache")}
  if(!done)throw tagged(source,"cooldown");
  if(!data)throw tagged(diagnostic?.source,diagnostic?.code,diagnostic?.upstreamStatus);
  return {...data,state:diagnostic?"saved":"fresh",diagnostic}

@@ -13,7 +13,8 @@ export function validateFxRows(rows,from,to){
  const m=new Map();
  for(const r of rows){
   const d=dayKey(r?.date),v=num(r?.rate);
-  if(!d||r.date!==d||r.base!=="USD"||r.quote!=="KRW"||!Number.isFinite(v)||v<=0||d<from||d>to||(m.has(d)&&m.get(d)!==v))throw tagged("fx","fx_schema");
+  if(!d||r.date!==d||r.base!=="USD"||r.quote!=="KRW"||!Number.isFinite(v)||v<=0||d>to||Date.parse(from)-Date.parse(d)>7*DAY||(m.has(d)&&m.get(d)!==v))throw tagged("fx","fx_schema");
+  if(d<from)continue; // documented leading prior observation; never synthesize a rate for from
   m.set(d,v);
  }
  return m;
