@@ -5,9 +5,11 @@ import {applyHomeOverview} from "./home-overview-v536.js";
 import {applyCalculator,linkCalculator} from "./metal-calculator-v537.js";
 import {linkInvestment} from "./metal-investment-v538.js";
 import {JP_METALS,applyJpQuote} from "./jp-metals-v539.js";
-const RELEASE="V53.9.2";
+import {applyJpCalculator} from "./jp-calculator-v5393.js";
+const RELEASE="V53.9.3";
 const jpSymbol=p=>/^\/ja\/[^/]+$/.test(p)&&Object.hasOwn(JP_METALS,p.slice(4))?JP_METALS[p.slice(4)]:null;
 const jpComparison=p=>p==="/ja/metal-comparison";
+const jpCalculator=p=>p==="/ja/metal-calculator";
 export function blockedPrivatePath(path){
  let p=path;try{p=decodeURIComponent(p)}catch{return true}
  return /^\/(?:pictures)(?:\/|$)/i.test(p.replaceAll("\\","/").replace(/\/{2,}/g,"/"));
@@ -22,14 +24,14 @@ function transform(r,rw,robots){
  return rw.transform(new Response(r.body,{status:r.status,statusText:r.statusText,headers:h}))
 }
 export async function releaseRequest(c,legacy){
- const url=new URL(c.request.url),p=normalizedPath(url.pathname).replace(/^(\/ja\/(?:gold-price|platinum-price|palladium-price|metal-comparison))\/index$/,"$1"),mode=releaseMode(c),asset=assets.has(p),api=apis.has(p);
+ const url=new URL(c.request.url),p=normalizedPath(url.pathname).replace(/^(\/ja\/(?:gold-price|platinum-price|palladium-price|metal-comparison|metal-calculator))\/index$/,"$1"),mode=releaseMode(c),asset=assets.has(p),api=apis.has(p);
  if(blockedPrivatePath(url.pathname))return blocked();
  if(p==="/release-info.json"){
   if(!["GET","HEAD"].includes(c.request.method))return blocked();
   const enabled=mode==="live"||mode==="preview";
-  return new Response(c.request.method==="HEAD"?null:JSON.stringify({version:RELEASE,mode,homeOverview:enabled,comparison:enabled,calculator:enabled,investment:enabled,japanMetals:"qa-noindex",japanComparison:"qa-noindex"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Silver-Release":RELEASE}});
+  return new Response(c.request.method==="HEAD"?null:JSON.stringify({version:RELEASE,mode,homeOverview:enabled,comparison:enabled,calculator:enabled,investment:enabled,japanMetals:"qa-noindex",japanComparison:"qa-noindex",japanCalculator:"qa-noindex"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Silver-Release":RELEASE}});
  }
- if((asset||api||jpSymbol(p)||jpComparison(p))&&mode==="off")return blocked();
+ if((asset||api||jpSymbol(p)||jpComparison(p)||jpCalculator(p))&&mode==="off")return blocked();
  if(p==="/copper-price"&&!copperAllowed(c))return blocked();
  const metals=visibleMetals(c),links=linksFor(metals),nav=navFor(metals);
  if(diagnostics.has(p)&&mode!=="preview")return blocked();
@@ -44,6 +46,7 @@ export async function releaseRequest(c,legacy){
   const h=new Headers(r.headers);h.delete("Content-Length");h.delete("ETag");h.set("Cache-Control","no-cache");return new Response(body.replace("</urlset>",add+"\n</urlset>"),{status:r.status,headers:h});
  }
  if(!r.headers.get("content-type")?.includes("text/html"))return r;
+ if(jpCalculator(p)){const rw=new HTMLRewriter();await applyJpCalculator(rw,c);return transform(r,rw,"noindex, nofollow")}
  if(jpComparison(p))return transform(r,new HTMLRewriter(),"noindex, nofollow");
  if(jpSymbol(p)){
   const rw=new HTMLRewriter();await applyJpQuote(rw,c,jpSymbol(p));return transform(r,rw,"noindex, nofollow");
