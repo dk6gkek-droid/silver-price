@@ -1,7 +1,7 @@
 import {METALS,releaseMode,normalizedPath,copperAllowed,visibleMetals} from "./release-config-v531.js";
 import {isLegacyKo,applyShell} from "./brand-shell-v532.js";
 import {applyInitialQuote} from "./initial-quote-v5341.js";
-const assets=new Set(METALS.map(([p])=>"/"+p)),apis=new Set(["/api/market-quote-v526","/api/asset-history-v526","/api/gold-platinum-v529"]),diagnostics=new Set(["/api/copper-unit-v529r5","/api/fx-status-v529r4","/market-preview-v529r","/market-preview-v529r.js"]);
+const assets=new Set([...METALS.map(([p])=>"/"+p),"/metal-comparison"]),apis=new Set(["/api/market-quote-v526","/api/asset-history-v526","/api/gold-platinum-v529","/api/metal-comparison-v535"]),diagnostics=new Set(["/api/copper-unit-v529r5","/api/fx-status-v529r4","/market-preview-v529r","/market-preview-v529r.js"]);
 const linksFor=metals=>metals.map(([p,n])=>'<a class="chip" href="/'+p+'">'+n+' 시세 →</a>').join(" ");
 const navFor=metals=>metals.map(([p,n])=>'<li><a href="/'+p+'">'+n+' 시세</a></li>').join("");
 const blocked=()=>new Response("Not Found",{status:404,headers:{"Cache-Control":"private,no-store","X-Robots-Tag":"noindex, nofollow","Content-Type":"text/plain; charset=utf-8"}});
@@ -23,7 +23,7 @@ export async function releaseRequest(c,legacy){
   const h=new Headers(r.headers);h.set("X-Robots-Tag","noindex, nofollow");return new Response(r.body,{status:r.status,headers:h})
  }
  if(p==="/sitemap.xml"&&mode==="live"){
-  const body=await r.text(),add=metals.map(([k])=>"  <url><loc>https://silver-today.com/"+k+"</loc></url>").join("\n");
+  const body=await r.text(),add=[...metals,["metal-comparison","금속 수익률 비교"]].map(([k])=>"  <url><loc>https://silver-today.com/"+k+"</loc></url>").join("\n");
   const h=new Headers(r.headers);h.delete("Content-Length");h.delete("ETag");h.set("Cache-Control","no-cache");return new Response(body.replace("</urlset>",add+"\n</urlset>"),{status:r.status,headers:h});
  }
  if(!r.headers.get("content-type")?.includes("text/html"))return r;
