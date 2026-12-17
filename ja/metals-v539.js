@@ -5,7 +5,7 @@ const recent=(s,now,max)=>typeof s==="string"&&Number.isFinite(Date.parse(s))&&D
 const day=s=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(Date.parse(s)).toISOString().slice(0,10)===s;
 function checkQuote(d,s,now=Date.now()){
  if(d?.version!=="jp539"||d.symbol!==s||!positive(d.priceUsd)||!recent(d.updatedAt,now,4*DAY)||!recent(d.quoteFetchedAt,now,2*DAY))return null;
- const f=d.fx&&positive(d.fx.usdJpy)&&day(d.fx.date)&&Date.parse(d.fx.date)<=now&&now-Date.parse(d.fx.date)<=7*DAY?d.fx:null;
+ const f=d.fx&&positive(d.fx.usdJpy)&&day(d.fx.date)&&Date.parse(d.fx.date)<=now&&now-Date.parse(d.fx.date)<=7*DAY&&recent(d.fxFetchedAt??d.quoteFetchedAt,now,2*DAY)?d.fx:null;
  const g=f?d.priceUsd*f.usdJpy/OZ:null;return {...d,fx:f,jpy:positive(g)?{perGram:g,per100g:g*100,perKg:g*1000}:null}
 }
 function checkHistory(d,s,c,days,now=Date.now()){

@@ -8,7 +8,7 @@ import {JP_METALS,applyJpQuote} from "./jp-metals-v539.js";
 import {applyJpCalculator} from "./jp-calculator-v5393.js";
 import {isJpHome,isLegacyJp,applyJpNavigation,applyJpOverview} from "./jp-shell-v5395.js";
 import {jpPublic,jpSitemapEntries,applyJpSeo,applyKoAlternates} from "./jp-publication-v5396.js";
-const RELEASE="V53.9.6";
+const RELEASE="V53.9.7";
 const jpSymbol=p=>/^\/ja\/[^/]+$/.test(p)&&Object.hasOwn(JP_METALS,p.slice(4))?JP_METALS[p.slice(4)]:null;
 const jpComparison=p=>p==="/ja/metal-comparison";
 const jpCalculator=p=>p==="/ja/metal-calculator";
@@ -17,7 +17,7 @@ export function blockedPrivatePath(path){
  let p=path;try{p=decodeURIComponent(p)}catch{return true}
  return /^\/(?:pictures)(?:\/|$)/i.test(p.replaceAll("\\","/").replace(/\/{2,}/g,"/"));
 }
-const assets=new Set([...METALS.map(([p])=>"/"+p),"/metal-comparison","/metal-calculator","/metal-investment"]),apis=new Set(["/api/market-quote-v526","/api/asset-history-v526","/api/gold-platinum-v529","/api/metal-comparison-v535","/api/jp-metals-v539","/api/jp-comparison-v5392"]),diagnostics=new Set(["/api/copper-unit-v529r5","/api/fx-status-v529r4","/market-preview-v529r","/market-preview-v529r.js"]);
+const assets=new Set([...METALS.map(([p])=>"/"+p),"/metal-comparison","/metal-calculator","/metal-investment"]),apis=new Set(["/api/market-quote-v526","/api/asset-history-v526","/api/gold-platinum-v529","/api/metal-comparison-v535","/api/jp-metals-v539","/api/jp-comparison-v5392","/api/jp-cache-status-v5397"]),diagnostics=new Set(["/api/copper-unit-v529r5","/api/fx-status-v529r4","/market-preview-v529r","/market-preview-v529r.js"]);
 const linksFor=metals=>metals.map(([p,n])=>'<a class="chip" href="/'+p+'">'+n+' 시세 →</a>').join(" ");
 const navFor=metals=>metals.map(([p,n])=>'<li><a href="/'+p+'">'+n+' 시세</a></li>').join("");
 const blocked=()=>new Response("Not Found",{status:404,headers:{"Cache-Control":"private,no-store","X-Robots-Tag":"noindex, nofollow","Content-Type":"text/plain; charset=utf-8"}});
@@ -32,7 +32,7 @@ export async function releaseRequest(c,legacy){
  if(p==="/release-info.json"){
   if(!["GET","HEAD"].includes(c.request.method))return blocked();
   const enabled=mode==="live"||mode==="preview";
-  return new Response(c.request.method==="HEAD"?null:JSON.stringify({version:RELEASE,mode,homeOverview:enabled,comparison:enabled,calculator:enabled,investment:enabled,japanMetals:"qa-noindex",japanComparison:"qa-noindex",japanCalculator:"qa-noindex",japanInvestment:"qa-noindex",japanHome:"qa-tools-linked",japanPublication:publicJp?"index-enabled":"held-qa",japanAds:"disabled"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Silver-Release":RELEASE}});
+  return new Response(c.request.method==="HEAD"?null:JSON.stringify({version:RELEASE,mode,homeOverview:enabled,comparison:enabled,calculator:enabled,investment:enabled,japanMetals:"qa-noindex",japanComparison:"qa-noindex",japanCalculator:"qa-noindex",japanInvestment:"qa-noindex",japanHome:"qa-tools-linked",japanPublication:publicJp?"index-enabled":"held-qa",japanAds:"disabled",japanFx:"shared-d1-with-legacy-fallback"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Silver-Release":RELEASE}});
  }
  if((asset||api||jpSymbol(p)||jpComparison(p)||jpCalculator(p)||jpInvestment(p))&&mode==="off")return blocked();
  if(p==="/copper-price"&&!copperAllowed(c))return blocked();

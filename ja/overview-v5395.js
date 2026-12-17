@@ -8,10 +8,10 @@ function validate(d,s,now=Date.now()){
  if(!SYMBOLS.includes(s))return null;
  if(s==="XAG"&&d?.currency==="JPY"){
   if(!["reference","saved"].includes(d.status)||!positive(d.xagUsd)||!positive(d.usdJpy)||!positive(d.jpyPerGram)||Math.abs(d.jpyPerGram/(d.xagUsd*d.usdJpy/OZ)-1)>1e-8)return null;
-  d={version:"jp539",symbol:s,priceUsd:d.xagUsd,updatedAt:d.updatedAt,quoteFetchedAt:d.fetchedAt,quoteState:d.status,fx:{usdJpy:d.usdJpy,date:d.fxDate}}
+  d={version:"jp539",symbol:s,priceUsd:d.xagUsd,updatedAt:d.updatedAt,quoteFetchedAt:d.fetchedAt,quoteState:d.status,fxFetchedAt:d.fxFetchedAt??d.fetchedAt,fx:{usdJpy:d.usdJpy,date:d.fxDate}}
  }
  if(d?.version!=="jp539"||d.symbol!==s||!positive(d.priceUsd)||!recent(d.updatedAt,now,4*DAY)||!recent(d.quoteFetchedAt,now,2*DAY))return null;
- const fx=positive(d.fx?.usdJpy)&&day(d.fx.date,now)?d.fx:null,g=fx?d.priceUsd*fx.usdJpy/OZ:null;
+ const fx=positive(d.fx?.usdJpy)&&day(d.fx.date,now)&&recent(d.fxFetchedAt??d.quoteFetchedAt,now,2*DAY)?d.fx:null,g=fx?d.priceUsd*fx.usdJpy/OZ:null;
  return {priceUsd:d.priceUsd,updatedAt:d.updatedAt,fx,perGram:positive(g)?g:null,state:d.quoteState==="saved"||now-Date.parse(d.updatedAt)>DAY?"saved":"reference"};
 }
 const root=document.getElementById("jp-metal-overview");if(!root)return;
@@ -26,10 +26,22 @@ function render(s,failed=false){
  return !!d?.perGram;
 }
 for(const s of SYMBOLS){try{snapshots[s]=JSON.parse(cards[s].getAttribute("data-jmo-snapshot")||"null")}catch{snapshots[s]=null}render(s)}
+// Reuse the existing silver response locally; no extra HTTP request.
+function propagateFx(raw,now=Date.now()){
+ const d=validate(raw,"XAG",now),t=raw?.fxFetchedAt??raw?.fetchedAt;
+ if(!d?.fx||!recent(t,now,2*DAY))return;
+ for(const s of SYMBOLS.slice(1)){
+  const old=snapshots[s],v=validate(old,s,now);if(!v)continue;
+  const oldTime=old.fxFetchedAt??old.quoteFetchedAt;
+  if(v.fx&&(v.fx.date>d.fx.date||v.fx.date===d.fx.date&&Date.parse(oldTime)>Date.parse(t)))continue;
+  snapshots[s]={...old,fx:d.fx,fxFetchedAt:t,fxState:raw.fxState||"saved"};render(s);
+ }
+}
 function silver(){
  const raw=window.STJapanCurrent,d=validate(raw,"XAG"),old=validate(snapshots.XAG,"XAG");
  if(d&&(!old||Date.parse(d.updatedAt)>=Date.parse(old.updatedAt))){snapshots.XAG=raw;render("XAG")}
  else if(!d)render("XAG",true);
+ if(d)propagateFx(raw);
 }
 window.addEventListener("st-japan-quote",silver);
 if(window.STJapanCurrent!==undefined)silver();

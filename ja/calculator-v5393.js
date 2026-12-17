@@ -7,9 +7,9 @@ const validTime=(s,now,max)=>typeof s==="string"&&Number.isFinite(Date.parse(s))
 const validDay=(s,now)=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(Date.parse(s)).toISOString().slice(0,10)===s&&Date.parse(s)<=now&&now-Date.parse(s)<=7*DAY;
 function validateQuote(d,s,now=Date.now()){
  if(!Object.hasOwn(METALS,s))return null;
- if(s==="XAG"&&d?.currency==="JPY"){d={version:"jp539",symbol:s,priceUsd:d.xagUsd,updatedAt:d.updatedAt,quoteFetchedAt:d.fetchedAt,fx:{usdJpy:d.usdJpy,date:d.fxDate},quoteState:d.status==="saved"?"saved":"confirmed"}}
+ if(s==="XAG"&&d?.currency==="JPY"){d={version:"jp539",symbol:s,priceUsd:d.xagUsd,updatedAt:d.updatedAt,quoteFetchedAt:d.fetchedAt,fxFetchedAt:d.fxFetchedAt??d.fetchedAt,fx:{usdJpy:d.usdJpy,date:d.fxDate},quoteState:d.status==="saved"?"saved":"confirmed"}}
  if(d?.version!=="jp539"||d.symbol!==s||!pos(d.priceUsd)||!validTime(d.updatedAt,now,4*DAY)||!validTime(d.quoteFetchedAt,now,2*DAY))return null;
- const fx=pos(d.fx?.usdJpy)&&validDay(d.fx.date,now)?{usdJpy:d.fx.usdJpy,date:d.fx.date}:null;
+ const fx=pos(d.fx?.usdJpy)&&validDay(d.fx.date,now)&&validTime(d.fxFetchedAt??d.quoteFetchedAt,now,2*DAY)?{usdJpy:d.fx.usdJpy,date:d.fx.date}:null;
  return {symbol:s,priceUsd:d.priceUsd,updatedAt:d.updatedAt,fx,state:d.quoteState==="saved"?"saved":"confirmed"};
 }
 function calculate(amount,unit,purity,quote){
