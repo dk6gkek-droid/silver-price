@@ -7,7 +7,8 @@ import {linkInvestment} from "./metal-investment-v538.js";
 import {JP_METALS,applyJpQuote} from "./jp-metals-v539.js";
 import {applyJpCalculator} from "./jp-calculator-v5393.js";
 import {isJpHome,isLegacyJp,applyJpNavigation,applyJpOverview} from "./jp-shell-v5395.js";
-const RELEASE="V53.9.5";
+import {jpPublic,jpSitemapEntries,applyJpSeo,applyKoAlternates} from "./jp-publication-v5396.js";
+const RELEASE="V53.9.6";
 const jpSymbol=p=>/^\/ja\/[^/]+$/.test(p)&&Object.hasOwn(JP_METALS,p.slice(4))?JP_METALS[p.slice(4)]:null;
 const jpComparison=p=>p==="/ja/metal-comparison";
 const jpCalculator=p=>p==="/ja/metal-calculator";
@@ -26,12 +27,12 @@ function transform(r,rw,robots){
  return rw.transform(new Response(r.body,{status:r.status,statusText:r.statusText,headers:h}))
 }
 export async function releaseRequest(c,legacy){
- const url=new URL(c.request.url),p=normalizedPath(url.pathname).replace(/^(\/ja\/(?:gold-price|platinum-price|palladium-price|metal-comparison|metal-calculator|metal-investment))\/index$/,"$1"),mode=releaseMode(c),asset=assets.has(p),api=apis.has(p);
+ const url=new URL(c.request.url),p=normalizedPath(url.pathname).replace(/^(\/ja\/(?:gold-price|platinum-price|palladium-price|metal-comparison|metal-calculator|metal-investment))\/index$/,"$1"),mode=releaseMode(c),publicJp=jpPublic(mode),asset=assets.has(p),api=apis.has(p);
  if(blockedPrivatePath(url.pathname))return blocked();
  if(p==="/release-info.json"){
   if(!["GET","HEAD"].includes(c.request.method))return blocked();
   const enabled=mode==="live"||mode==="preview";
-  return new Response(c.request.method==="HEAD"?null:JSON.stringify({version:RELEASE,mode,homeOverview:enabled,comparison:enabled,calculator:enabled,investment:enabled,japanMetals:"qa-noindex",japanComparison:"qa-noindex",japanCalculator:"qa-noindex",japanInvestment:"qa-noindex",japanHome:"qa-tools-linked"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Silver-Release":RELEASE}});
+  return new Response(c.request.method==="HEAD"?null:JSON.stringify({version:RELEASE,mode,homeOverview:enabled,comparison:enabled,calculator:enabled,investment:enabled,japanMetals:"qa-noindex",japanComparison:"qa-noindex",japanCalculator:"qa-noindex",japanInvestment:"qa-noindex",japanHome:"qa-tools-linked",japanPublication:publicJp?"index-enabled":"held-qa",japanAds:"disabled"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Silver-Release":RELEASE}});
  }
  if((asset||api||jpSymbol(p)||jpComparison(p)||jpCalculator(p)||jpInvestment(p))&&mode==="off")return blocked();
  if(p==="/copper-price"&&!copperAllowed(c))return blocked();
@@ -39,29 +40,30 @@ export async function releaseRequest(c,legacy){
  if(diagnostics.has(p)&&mode!=="preview")return blocked();
  if((p.startsWith("/sql/")||p.startsWith("/docs/"))&&mode!=="preview")return blocked();
  const r=await legacy(c);
+ if(c.request.method==="HEAD"&&r.ok&&(jpSymbol(p)||jpComparison(p)||jpCalculator(p)||jpInvestment(p))){const h=new Headers(r.headers);if(publicJp)h.delete("X-Robots-Tag");else h.set("X-Robots-Tag","noindex, nofollow");h.set("X-Silver-Release",RELEASE);return new Response(null,{status:r.status,headers:h})}
  if(c.request.method!=="GET"||!r.ok)return r;
  if(api||diagnostics.has(p)&&p.startsWith("/api/")){
   const h=new Headers(r.headers);h.set("X-Robots-Tag","noindex, nofollow");return new Response(r.body,{status:r.status,headers:h})
  }
  if(p==="/sitemap.xml"&&mode==="live"){
   const body=await r.text(),add=[...metals,["metal-comparison","금속 수익률 비교"],["metal-calculator","금속 시세 계산기"],["metal-investment","금속 ETF·투자 방법"]].filter(([k])=>!body.includes("<loc>https://silver-today.com/"+k+"</loc>")).map(([k])=>"  <url><loc>https://silver-today.com/"+k+"</loc></url>").join("\n");
-  const h=new Headers(r.headers);h.delete("Content-Length");h.delete("ETag");h.set("Cache-Control","no-cache");return new Response(body.replace("</urlset>",add+"\n</urlset>"),{status:r.status,headers:h});
+  const h=new Headers(r.headers);h.delete("Content-Length");h.delete("ETag");h.set("Cache-Control","no-cache");return new Response(body.replace("</urlset>",add+"\n"+jpSitemapEntries(body,publicJp)+"\n</urlset>"),{status:r.status,headers:h});
  }
  if(!r.headers.get("content-type")?.includes("text/html"))return r;
  if(jpInvestment(p)||jpCalculator(p)||jpComparison(p)||jpSymbol(p)){
-  const rw=new HTMLRewriter();applyJpNavigation(rw,p,true);
+  const rw=new HTMLRewriter();applyJpNavigation(rw,p,true,publicJp);applyJpSeo(rw,p,publicJp);
   if(jpCalculator(p))await applyJpCalculator(rw,c);
   else if(jpSymbol(p))await applyJpQuote(rw,c,jpSymbol(p));
-  return transform(r,rw,"noindex, nofollow");
+  return transform(r,rw,publicJp?null:"noindex, nofollow");
  }
  if((mode==="live"||mode==="preview")&&isLegacyJp(p)){
-  const rw=new HTMLRewriter();applyJpNavigation(rw,p);
-  if(isJpHome(p))await applyJpOverview(rw,c);
+  const rw=new HTMLRewriter();applyJpNavigation(rw,p,false,publicJp);
+  if(isJpHome(p))await applyJpOverview(rw,c,publicJp);
   return transform(r,rw,mode==="preview"?"noindex, nofollow":undefined);
  }
  if(asset){
   const live=mode==="live",rw=new HTMLRewriter();
-  applyShell(rw,p,metals,mode,true);
+  applyShell(rw,p,metals,mode,true);applyKoAlternates(rw,p,publicJp);
   // Cache-only, same content for all visitors and crawlers; fail open to original placeholders.
   await applyInitialQuote(rw,c,p);
   if(p==="/metal-calculator")await applyCalculator(rw,c);

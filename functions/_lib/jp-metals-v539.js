@@ -48,4 +48,14 @@ export function jpyHistory(symbol,raw,fx,currency,days,now=Date.now()){
 export async function readJpQuote(c,symbol,now=Date.now()){
  try{const db=c.env.COPPER_DB,[s,f]=await Promise.all([db.prepare("SELECT payload FROM metal_cache_v531 WHERE resource=?1").bind("spot-"+symbol).first(),(async()=>{try{return await db.prepare("SELECT payload FROM metal_jpy_cache_v539 WHERE resource=?1").bind("fx-usd-jpy").first()}catch{return null}})()]);return jpyQuote(symbol,JSON.parse(s?.payload||"null"),JSON.parse(f?.payload||"null"),now)}catch{return null}
 }
-export async function applyJpQuote(rw,c,symbol){const d=await readJpQuote(c,symbol);if(d)rw.on("#jp-metal-quote",{element(e){e.setAttribute("data-quote",JSON.stringify(d))}});return rw}
+export function jpQuoteText(d){
+ const yen=n=>positive(n)?n.toLocaleString("ja-JP",{maximumFractionDigits:2})+"円":"—";
+ if(!d)return {};
+ return {"jm-gram":yen(d.jpy?.perGram),"jm-100g":yen(d.jpy?.per100g),"jm-kg":yen(d.jpy?.perKg),"jm-usd":"$"+d.priceUsd.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}),"jm-fx":d.fx?d.fx.usdJpy.toLocaleString("ja-JP",{maximumFractionDigits:4}):"—","jm-time":"価格基準 "+new Date(d.updatedAt).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})+" JST"+(d.fx?" ・為替基準日 "+d.fx.date:" ・為替未確認"),"jm-status":"保存参考価格"+(d.jpy?"":" ・円換算不可")};
+}
+export async function applyJpQuote(rw,c,symbol){
+ const d=await readJpQuote(c,symbol);if(!d)return rw;
+ rw.on("#jp-metal-quote",{element(e){e.setAttribute("data-quote",JSON.stringify(d))}});
+ for(const [id,value] of Object.entries(jpQuoteText(d)))rw.on("#"+id,{element(e){e.setInnerContent(value)}});
+ return rw;
+}
