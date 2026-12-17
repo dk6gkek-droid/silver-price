@@ -1,6 +1,7 @@
 import {METALS,releaseMode,normalizedPath,copperAllowed,visibleMetals} from "./release-config-v531.js";
 import {isLegacyKo,applyShell} from "./brand-shell-v532.js";
 import {applyInitialQuote} from "./initial-quote-v5341.js";
+import {applyHomeOverview} from "./home-overview-v536.js";
 const assets=new Set([...METALS.map(([p])=>"/"+p),"/metal-comparison"]),apis=new Set(["/api/market-quote-v526","/api/asset-history-v526","/api/gold-platinum-v529","/api/metal-comparison-v535"]),diagnostics=new Set(["/api/copper-unit-v529r5","/api/fx-status-v529r4","/market-preview-v529r","/market-preview-v529r.js"]);
 const linksFor=metals=>metals.map(([p,n])=>'<a class="chip" href="/'+p+'">'+n+' 시세 →</a>').join(" ");
 const navFor=metals=>metals.map(([p,n])=>'<li><a href="/'+p+'">'+n+' 시세</a></li>').join("");
@@ -50,6 +51,7 @@ export async function releaseRequest(c,legacy){
  }
  if(isLegacyKo(p)){
   const rw=new HTMLRewriter();applyShell(rw,p,mode==="live"||mode==="preview"?metals:[],mode,false);
+  if((p==="/"||p==="/index")&&(mode==="live"||mode==="preview"))await applyHomeOverview(rw,c);
   return transform(r,rw,mode==="preview"?"noindex, nofollow":undefined);
  }
  return r
