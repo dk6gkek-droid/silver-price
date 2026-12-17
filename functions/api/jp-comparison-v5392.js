@@ -1,0 +1,23 @@
+import {assetHost,PRECIOUS} from "../_lib/release-config-v531.js";
+import {getRaw} from "./history.js";
+import {getPreviewRaw} from "../_lib/preview-data-v529r.js";
+import {getJpyHistory} from "../_lib/jp-metals-v539.js";
+import {PERIODS,windowDates} from "../_lib/multi-asset-v526.js";
+import {COMPARE_METALS} from "../_lib/metal-comparison-v535.js";
+import {buildJpComparison} from "../_lib/jp-comparison-v5392.js";
+const reply=(body,status=200)=>Response.json({version:"jp5392",...body},{status,headers:{"Cache-Control":"private,no-store","X-Robots-Tag":"noindex, nofollow"}});
+export async function onRequestGet(c){
+ if(!assetHost(c))return reply({error:"disabled"},404);
+ const p=new URL(c.request.url).searchParams,keys=[...p.keys()];
+ if(keys.some(k=>!["currency","days"].includes(k))||new Set(keys).size!==keys.length)return reply({error:"invalid_request"},400);
+ const currency=p.get("currency")||"JPY",text=p.get("days")||"365",days=Number(text);
+ if(!["USD","JPY"].includes(currency)||!PERIODS.includes(days)||String(days)!==text)return reply({error:"invalid_request"},400);
+ const allowed=new Set(String(c.env?.MULTI_ASSET_HISTORY_SYMBOLS||"").split(",").map(s=>s.trim()));
+ if(!c.env?.GOLD_API_KEY||!PRECIOUS.every(s=>allowed.has(s)))return reply({error:"unconfigured"},503);
+ try{
+  const settled=await Promise.allSettled([...COMPARE_METALS.map(s=>s==="XAG"?getRaw("XAG",c.env,c,86400):getPreviewRaw(s,c,days)),currency==="JPY"?getJpyHistory(c,days):Promise.resolve(null)]);
+  const raw=Object.fromEntries(COMPARE_METALS.map((s,i)=>[s,settled[i].status==="fulfilled"?settled[i].value:null])),fx=settled[4].status==="fulfilled"?settled[4].value:null;
+  const now=Date.now(),{from,to}=windowDates(days,now);
+  return reply(buildJpComparison(raw,fx,currency,from,to,days,now));
+ }catch{return reply({error:"comparison_unavailable"},503)}
+}
