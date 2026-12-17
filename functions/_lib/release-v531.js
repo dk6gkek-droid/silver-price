@@ -1,5 +1,6 @@
 import {METALS,releaseMode,normalizedPath,copperAllowed,visibleMetals} from "./release-config-v531.js";
 import {isLegacyKo,applyShell} from "./brand-shell-v532.js";
+import {applyInitialQuote} from "./initial-quote-v5341.js";
 const assets=new Set(METALS.map(([p])=>"/"+p)),apis=new Set(["/api/market-quote-v526","/api/asset-history-v526","/api/gold-platinum-v529"]),diagnostics=new Set(["/api/copper-unit-v529r5","/api/fx-status-v529r4","/market-preview-v529r","/market-preview-v529r.js"]);
 const linksFor=metals=>metals.map(([p,n])=>'<a class="chip" href="/'+p+'">'+n+' 시세 →</a>').join(" ");
 const navFor=metals=>metals.map(([p,n])=>'<li><a href="/'+p+'">'+n+' 시세</a></li>').join("");
@@ -29,6 +30,8 @@ export async function releaseRequest(c,legacy){
  if(asset){
   const live=mode==="live",rw=new HTMLRewriter();
   applyShell(rw,p,metals,mode,true);
+  // Cache-only, same content for all visitors and crawlers; fail open to original placeholders.
+  await applyInitialQuote(rw,c,p);
   rw.on('meta[name="robots"]',{element(e){e.setAttribute("content",live?"index,follow":"noindex,nofollow")}});
   rw.on(".pagehead .preview",{element(e){if(mode==="stage")e.setInnerContent("정식 출시 전 최종 확인 · 검색 색인 제외");else if(live)e.remove()}});
   if(mode!=="preview")rw.on(".asset-preview-link",{element(e){e.remove()}});

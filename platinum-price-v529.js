@@ -38,18 +38,29 @@ async function request(path,controller,ms){
 }
 function historyError(e){const d=e?.diagnostic||{},source=d.source==="history"?"과거 가격":d.source==="fx"?"과거 환율":d.source==="spot"?"현재가":"데이터";const suffix=[e?.status?"HTTP "+e.status:null,e?.apiError||null,d.source||null,d.code||null,d.upstreamStatus?"공급사 HTTP "+d.upstreamStatus:null].filter(Boolean).join(" / ");if(e?.name==="AbortError")return "조회 시간 초과 · 잠시 후 다시 확인해 주세요.";return source+" 조회 불가"+(suffix?" ("+suffix+")":" (응답 검증 또는 연결 오류)")+". "+(d.source==="fx"?"달러 그래프를 선택하면 국제 가격을 확인할 수 있습니다.":"잠시 후 다시 확인해 주세요.")}
 function resetQuote(){for(const id of ["pt-don","pt-gram","pt-oz","pt-usd","pt-fx"])$(id).textContent="—"}
-let quoteBusy=false;
+let quoteBusy=false,lastQuote=null;
+try{lastQuote=parseQuote(JSON.parse($("quote-date").getAttribute("data-initial-quote")))}catch{}
+function validLastQuote(){try{return parseQuote(lastQuote)}catch{return null}}
+function renderQuote(d,stored=false){
+ resetQuote();
+ $("pt-usd").textContent="$"+usd(d.priceUsd);
+ if(d.krw){$("pt-don").textContent=fmt(d.krw.perDon);$("pt-gram").textContent=fmt(d.krw.perGram)+"원";$("pt-oz").textContent=fmt(d.krw.perTroyOz)+"원";$("pt-fx").textContent=usd(d.fx.usdKrw)+"원"}
+ const saved=stored||d.dataStatus.quote==="saved"||d.dataStatus.fx==="saved";
+ $("quote-state").textContent=d.krw?(saved?"최근 저장 시세":"참고 시세"):(saved?"최근 저장 시세 · 환율 확인 필요":"환율 확인 필요");
+ $("quote-date").textContent="백금 가격 기준 "+stamp(d.updatedAt)+" (한국시간)"+(d.fx?" · 환율 기준일 "+d.fx.date:" · 원화 환산 불가")+(stored?" · 최근 저장값":" · 통상 1시간 캐시, 저장값은 더 오래될 수 있음")+" · 실시간 체결가 아님.";
+}
 async function loadQuote(){
- if(quoteBusy)return;quoteBusy=true;const b=$("quote-retry");b.disabled=true;resetQuote();$("quote-state").textContent="조회 중";$("quote-date").textContent="가격과 환율을 확인하고 있습니다.";
+ if(quoteBusy)return;quoteBusy=true;const b=$("quote-retry");b.disabled=true;
+ const previous=validLastQuote();
+ if(previous){renderQuote(previous,true);$("quote-state").textContent="최근 저장 시세 · 갱신 중"}else{resetQuote();$("quote-state").textContent="조회 중";$("quote-date").textContent="가격과 환율을 확인하고 있습니다."}
  try{
   const d=parseQuote(await request("/api/market-quote-v526?symbol=XPT",new AbortController(),30000));
-  $("pt-usd").textContent="$"+usd(d.priceUsd);
-  if(d.krw){$("pt-don").textContent=fmt(d.krw.perDon);$("pt-gram").textContent=fmt(d.krw.perGram)+"원";$("pt-oz").textContent=fmt(d.krw.perTroyOz)+"원";$("pt-fx").textContent=usd(d.fx.usdKrw)+"원"}
-  const saved=d.dataStatus.quote==="saved"||d.dataStatus.fx==="saved";
-  $("quote-state").textContent=d.krw?(saved?"마지막 확인 가격":"참고 시세"):"환율 확인 필요";
-  $("quote-date").textContent="백금 가격 기준 "+stamp(d.updatedAt)+" (한국시간)"+(d.fx?" · 환율 기준일 "+d.fx.date:" · 원화 환산 불가")+" · 통상 1시간 캐시, 저장값은 더 오래될 수 있음 · 실시간 체결가 아님.";
- }catch{$("quote-state").textContent="조회 불가";$("quote-date").textContent="현재 시세를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요."}
- finally{b.disabled=false;quoteBusy=false}
+  lastQuote=d;renderQuote(d);
+ }catch{
+  const saved=validLastQuote();
+  if(saved){renderQuote(saved,true);$("quote-state").textContent="최근 저장 시세 · 갱신 실패";$("quote-date").textContent+=" · 새 시세 확인 불가"}
+  else{resetQuote();$("quote-state").textContent="조회 불가";$("quote-date").textContent="현재 시세를 확인하지 못했습니다. 잠시 후 다시 확인해 주세요."}
+ }finally{b.disabled=false;quoteBusy=false}
 }
 const ns="http://www.w3.org/2000/svg";
 function element(name,attrs,text){
