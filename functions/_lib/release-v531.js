@@ -35,6 +35,7 @@ export async function releaseRequest(c,legacy){
   rw.on('meta[name="robots"]',{element(e){e.setAttribute("content",live?"index,follow":"noindex,nofollow")}});
   rw.on(".pagehead .preview",{element(e){if(mode==="stage")e.setInnerContent("정식 출시 전 최종 확인 · 검색 색인 제외");else if(live)e.remove()}});
   if(mode!=="preview")rw.on(".asset-preview-link",{element(e){e.remove()}});
+  if(!live)rw.on('script[data-st-live-ad="1"]',{element(e){e.remove()}});
   if(!copperAllowed(c))rw.on('a[href="/copper-price"]',{element(e){e.remove()}});
   // Hold the selected third-party historical illustration until its reuse rights are established.
   if(mode!=="preview"&&p==="/platinum-price"&&c.env?.PLATINUM_WB_APPROVED!=="1"){
