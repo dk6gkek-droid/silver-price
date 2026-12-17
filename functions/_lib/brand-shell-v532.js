@@ -9,7 +9,8 @@ export function sharedHeader(p,metals,mode){
  const items=[["/","은","silver"],...metals.map(([k,n])=>["/"+k,n,accents[k]])];
  const strip=items.map(([href,n,accent])=>'<a class="st53-metal st53-'+accent+'" href="'+href+'"'+(accent===active?(p===href||home?' aria-current="page"':' data-active-metal="true"'):'')+'>'+n+' 시세</a>').join("");
  const compareLink=["live","preview"].includes(mode)?'<a class="st53-metal" href="/metal-comparison"'+(p==="/metal-comparison"?' aria-current="page"':"")+">금속 수익률 비교</a>":"";
- const nav=menu.replace(/href="([^"]+)"/g,(all,href)=>all+(href===p||home&&href==="/"?' aria-current="page"':''));
+ const baseMenu=["live","preview"].includes(mode)?menu.replace('<li><a href="/silver-calculator">','<li><a href="/metal-calculator">금속 시세 계산기</a></li><li><a href="/silver-calculator">'):menu;
+ const nav=baseMenu.replace(/href="([^"]+)"/g,(all,href)=>all+(href===p||home&&href==="/"?' aria-current="page"':''));
  return '<header class="st53-header"><div class="st53-head-inner"><div class="st53-brandline"><a class="st53-brand" href="/" aria-label="Silver Today 홈">'+icons+'<span>Silver<b>Today</b></span></a><div class="st53-utility"><a href="/data-sources">데이터 출처</a><a href="/ja/" lang="ja">日本語 ↗</a></div></div>'+nav+'</div><nav class="st53-metals" aria-label="금속별 시세"><div class="st53-metal-inner">'+strip+compareLink+'</div></nav></header>';
 }
 export function localNavigation(p,mode){

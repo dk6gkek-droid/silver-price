@@ -2,7 +2,8 @@ import {METALS,releaseMode,normalizedPath,copperAllowed,visibleMetals} from "./r
 import {isLegacyKo,applyShell} from "./brand-shell-v532.js";
 import {applyInitialQuote} from "./initial-quote-v5341.js";
 import {applyHomeOverview} from "./home-overview-v536.js";
-const assets=new Set([...METALS.map(([p])=>"/"+p),"/metal-comparison"]),apis=new Set(["/api/market-quote-v526","/api/asset-history-v526","/api/gold-platinum-v529","/api/metal-comparison-v535"]),diagnostics=new Set(["/api/copper-unit-v529r5","/api/fx-status-v529r4","/market-preview-v529r","/market-preview-v529r.js"]);
+import {applyCalculator,linkCalculator} from "./metal-calculator-v537.js";
+const assets=new Set([...METALS.map(([p])=>"/"+p),"/metal-comparison","/metal-calculator"]),apis=new Set(["/api/market-quote-v526","/api/asset-history-v526","/api/gold-platinum-v529","/api/metal-comparison-v535"]),diagnostics=new Set(["/api/copper-unit-v529r5","/api/fx-status-v529r4","/market-preview-v529r","/market-preview-v529r.js"]);
 const linksFor=metals=>metals.map(([p,n])=>'<a class="chip" href="/'+p+'">'+n+' 시세 →</a>').join(" ");
 const navFor=metals=>metals.map(([p,n])=>'<li><a href="/'+p+'">'+n+' 시세</a></li>').join("");
 const blocked=()=>new Response("Not Found",{status:404,headers:{"Cache-Control":"private,no-store","X-Robots-Tag":"noindex, nofollow","Content-Type":"text/plain; charset=utf-8"}});
@@ -24,7 +25,7 @@ export async function releaseRequest(c,legacy){
   const h=new Headers(r.headers);h.set("X-Robots-Tag","noindex, nofollow");return new Response(r.body,{status:r.status,headers:h})
  }
  if(p==="/sitemap.xml"&&mode==="live"){
-  const body=await r.text(),add=[...metals,["metal-comparison","금속 수익률 비교"]].map(([k])=>"  <url><loc>https://silver-today.com/"+k+"</loc></url>").join("\n");
+  const body=await r.text(),add=[...metals,["metal-comparison","금속 수익률 비교"],["metal-calculator","금속 시세 계산기"]].map(([k])=>"  <url><loc>https://silver-today.com/"+k+"</loc></url>").join("\n");
   const h=new Headers(r.headers);h.delete("Content-Length");h.delete("ETag");h.set("Cache-Control","no-cache");return new Response(body.replace("</urlset>",add+"\n</urlset>"),{status:r.status,headers:h});
  }
  if(!r.headers.get("content-type")?.includes("text/html"))return r;
@@ -33,6 +34,8 @@ export async function releaseRequest(c,legacy){
   applyShell(rw,p,metals,mode,true);
   // Cache-only, same content for all visitors and crawlers; fail open to original placeholders.
   await applyInitialQuote(rw,c,p);
+  if(p==="/metal-calculator")await applyCalculator(rw,c);
+  if(live||mode==="preview")linkCalculator(rw,p);
   rw.on('meta[name="robots"]',{element(e){e.setAttribute("content",live?"index,follow":"noindex,nofollow")}});
   rw.on(".pagehead .preview",{element(e){if(mode==="stage")e.setInnerContent("정식 출시 전 최종 확인 · 검색 색인 제외");else if(live)e.remove()}});
   if(mode!=="preview")rw.on(".asset-preview-link",{element(e){e.remove()}});
