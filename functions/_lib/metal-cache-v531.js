@@ -1,6 +1,9 @@
 // D1 single-flight cache, independent of legacy silver and copper tables.
 import {tagged,fromError,safeDiagnostic} from "./diagnostics-v529r2.js";
 const names=new Set(["history-XAU","history-XPT","history-XPD","spot-XAU","spot-XPT","spot-XPD","fx-usd-krw"]);
+const JPY_NAMES=new Set(["fx-usd-jpy","fx-jpy-history-365","fx-jpy-history-1826","fx-jpy-history-3652","fx-jpy-history-7305"]);
+const JPY_DDL="CREATE TABLE IF NOT EXISTS metal_jpy_cache_v539 (resource TEXT PRIMARY KEY CHECK(resource IN ('fx-usd-jpy','fx-jpy-history-365','fx-jpy-history-1826','fx-jpy-history-3652','fx-jpy-history-7305')), payload TEXT, due INTEGER NOT NULL DEFAULT 0, lock_until INTEGER NOT NULL DEFAULT 0, token TEXT NOT NULL DEFAULT '', diagnostic TEXT)";
+const JPY_INSERT="INSERT OR IGNORE INTO metal_jpy_cache_v539(resource) VALUES (?1)";
 const FX_NAMES=new Set(["fx-history-365","fx-history-1826","fx-history-3652","fx-history-7305"]);
 const FX_DDL="CREATE TABLE IF NOT EXISTS metal_fx_cache_v5313 (\n resource TEXT PRIMARY KEY CHECK(resource IN ('fx-history-365','fx-history-1826','fx-history-3652','fx-history-7305')),\n payload TEXT,\n due INTEGER NOT NULL DEFAULT 0,\n lock_until INTEGER NOT NULL DEFAULT 0,\n token TEXT NOT NULL DEFAULT '',\n diagnostic TEXT\n)";
 const FX_INSERT="INSERT OR IGNORE INTO metal_fx_cache_v5313(resource) VALUES (?1)";
@@ -13,11 +16,11 @@ const parse=s=>{try{return JSON.parse(s)}catch{return null}},q=(db,s,...a)=>db.p
 function safe(check,d,now){try{return !!d&&check(d,now)}catch{return false}}
 export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFactory=()=>crypto.randomUUID(),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
  const source=name.startsWith("history-")?"history":name.startsWith("spot-")?"spot":"fx";
- const fxHistory=FX_NAMES.has(name),ptShort=name==="history-XPT-365";
- if(!db||(!names.has(name)&&!fxHistory&&!ptShort))throw tagged(source,"invalid_cache");
+ const jpy=JPY_NAMES.has(name),fxHistory=FX_NAMES.has(name),ptShort=name==="history-XPT-365";
+ if(!db||(!names.has(name)&&!fxHistory&&!ptShort&&!jpy))throw tagged(source,"invalid_cache");
  const conn=typeof db.withSession==="function"?db.withSession("first-primary"):db;
  // Separate table; existing precious/copper rows never changed.
- const sql=s=>fxHistory?s.replace("metal_cache_v531","metal_fx_cache_v5313"):ptShort?s.replace("metal_cache_v531","metal_pt_cache_v5321"):s;
+ const sql=s=>jpy?s.replace("metal_cache_v531","metal_jpy_cache_v539"):fxHistory?s.replace("metal_cache_v531","metal_fx_cache_v5313"):ptShort?s.replace("metal_cache_v531","metal_pt_cache_v5321"):s;
  const view=(r,now)=>{
   const data=parse(r?.payload),diag=parse(r?.diagnostic);
   if(safe(check,data,now))return {...data,state:diag?"saved":"cached",diagnostic:diag?safeDiagnostic(diag):null};
@@ -25,15 +28,15 @@ export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFac
  };
  const readRow=async()=>{try{return await q(conn,sql(SELECT),name).first()}catch{throw tagged(source,"invalid_cache")}};
  let r=null;
- try{r=await readRow()}catch(e){if(!fxHistory&&!ptShort)throw e}
- if(!r&&(fxHistory||ptShort)){try{await conn.prepare(ptShort?PT_DDL:FX_DDL).run();await q(conn,ptShort?PT_INSERT:FX_INSERT,name).run();r=await readRow()}catch{throw tagged(source,"invalid_cache")}}
+ try{r=await readRow()}catch(e){if(!fxHistory&&!ptShort&&!jpy)throw e}
+ if(!r&&(fxHistory||ptShort||jpy)){try{await conn.prepare(jpy?JPY_DDL:ptShort?PT_DDL:FX_DDL).run();await q(conn,jpy?JPY_INSERT:ptShort?PT_INSERT:FX_INSERT,name).run();r=await readRow()}catch{throw tagged(source,"invalid_cache")}}
  if(!r)throw tagged(source,"invalid_cache");
  let now=clock();
  // Cold followers read the lock owner's result without claiming or calling upstream.
  const waitForOwner=async row=>{
   let t=clock();
   if(row?.due>t||safe(check,parse(row?.payload),t)||!(row?.lock_until>t))return view(row,t);
-  const delays=source==="spot"||name==="fx-usd-krw"?[250,750,1500,2500,3000,4000]:[500,1500,3000,5000,6000];
+  const delays=source==="spot"||name==="fx-usd-krw"||name==="fx-usd-jpy"?[250,750,1500,2500,3000,4000]:[500,1500,3000,5000,6000];
   for(const ms of delays){
    await pause(ms);
    const primary=typeof db.withSession==="function"?db.withSession("first-primary"):db;

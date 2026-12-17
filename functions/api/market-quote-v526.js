@@ -40,6 +40,11 @@ async function cached(host,name,loader,validate,now,source){
  })();
  inFlight.set(id,job);try{return await job}finally{inFlight.delete(id)}
 }
+export async function getPreciousSpot(context,symbol){
+ if(!PRECIOUS.includes(symbol)||!context.env?.GOLD_API_KEY)throw tagged("spot","quote_schema");
+ const headers={Accept:"application/json","x-api-key":context.env.GOLD_API_KEY};
+ return sharedMetal(context.env.COPPER_DB,"spot-"+symbol,HOUR,(d,n)=>Number.isFinite(Date.parse(d.fetchedAt))&&Date.parse(d.fetchedAt)<=n+600000&&n-Date.parse(d.fetchedAt)<=2*DAY&&!!parseQuote(symbol,d.raw,n),async()=>({raw:await json("https://api.gold-api.com/price/"+symbol,"spot",headers),fetchedAt:new Date().toISOString()}));
+}
 export async function onRequestGet(context){
  const host=previewHost(context);
  if(!host)return fail("preview_disabled",404);
@@ -47,9 +52,8 @@ export async function onRequestGet(context){
  if(keys.length!==1||keys[0]!=="symbol"||!PRECIOUS.includes(symbol))return fail("invalid_symbol",400);
  const now=Date.now();
  try{
-  const headers={Accept:"application/json"};if(context.env?.GOLD_API_KEY)headers["x-api-key"]=context.env.GOLD_API_KEY;
   const shared=async(name,load,validate)=>sharedMetal(context.env.COPPER_DB,name,HOUR,(d,n)=>Number.isFinite(Date.parse(d.fetchedAt))&&Date.parse(d.fetchedAt)<=n+600000&&n-Date.parse(d.fetchedAt)<=2*DAY&&!!validate(d.raw,n),async()=>({raw:await load(),fetchedAt:new Date().toISOString()}));
-  const q=await shared("spot-"+symbol,()=>json("https://api.gold-api.com/price/"+symbol,"spot",headers),(r,n)=>parseQuote(symbol,r,n));
+  const q=await getPreciousSpot(context,symbol);
   let f=null,fxDiagnostic=null;
   if(symbol!=="HG")try{f=await shared("fx-usd-krw",()=>json("https://api.frankfurter.dev/v2/rate/USD/KRW","fx"),parseFx)}catch(e){fxDiagnostic=fromError(e)}
   const v=quoteView(parseQuote(symbol,q.raw,now),f?parseFx(f.raw,now):null);

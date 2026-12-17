@@ -8,12 +8,13 @@ export function fxCoverage(rows,now=Date.now()){
  const observations=canonical(fxMap(rows)).filter(r=>r.date>=from&&r.date<=to).map(r=>({date:r.date,price:r.rate}));
  return summarize(observations,from,to).period;
 }
-export function validateFxRows(rows,from,to){
+export function validateFxRows(rows,from,to,quote="KRW"){
+ if(!["KRW","JPY"].includes(quote))throw tagged("fx","fx_schema");
  if(!Array.isArray(rows)||!rows.length||rows.length>MAX_ROWS)throw tagged("fx","fx_schema");
  const m=new Map();
  for(const r of rows){
   const d=dayKey(r?.date),v=num(r?.rate);
-  if(!d||r.date!==d||r.base!=="USD"||r.quote!=="KRW"||!Number.isFinite(v)||v<=0||d>to||Date.parse(from)-Date.parse(d)>7*DAY||(m.has(d)&&m.get(d)!==v))throw tagged("fx","fx_schema");
+  if(!d||r.date!==d||r.base!=="USD"||r.quote!==quote||!Number.isFinite(v)||v<=0||d>to||Date.parse(from)-Date.parse(d)>7*DAY||(m.has(d)&&m.get(d)!==v))throw tagged("fx","fx_schema");
   if(d<from)continue; // documented leading prior observation; never synthesize a rate for from
   m.set(d,v);
  }
@@ -39,15 +40,16 @@ export async function readFxBody(response,signal){
   return data;
  }catch{throw tagged("fx","invalid_json")}
 }
-export async function requestFx(from,to){
+export async function requestFx(from,to,quote="KRW"){
+ if(!["KRW","JPY"].includes(quote))throw tagged("fx","fx_schema");
  const url=new URL("https://api.frankfurter.dev/v2/rates");
- for(const [k,v] of Object.entries({base:"USD",quotes:"KRW",from,to}))url.searchParams.set(k,v);
+ for(const [k,v] of Object.entries({base:"USD",quotes:quote,from,to}))url.searchParams.set(k,v);
  const c=new AbortController(),timer=setTimeout(()=>c.abort(),35000);
  try{
   let r;try{r=await fetch(url.toString(),{headers:{Accept:"application/x-ndjson"},redirect:"manual",signal:c.signal})}catch{throw tagged("fx",c.signal.aborted?"timeout":"network_error")}
   if(r.status>=300&&r.status<400)throw tagged("fx","redirect_blocked",r.status);
   if(!r.ok)throw tagged("fx","upstream_http",r.status);
-  return validateFxRows(await readFxBody(r,c.signal),from,to);
+  return validateFxRows(await readFxBody(r,c.signal),from,to,quote);
  }finally{clearTimeout(timer)}
 }
 export async function refreshFxHistory(now,saved){
