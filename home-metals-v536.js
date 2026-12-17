@@ -5,7 +5,7 @@ const pos=n=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 const time=(s,now,max)=>typeof s==="string"&&Number.isFinite(Date.parse(s))&&Date.parse(s)<=now+600000&&now-Date.parse(s)<=max;
 const fxDate=(s,now)=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(Date.parse(s)).toISOString().slice(0,10)===s&&Date.parse(s)<=now&&now-Date.parse(s)<=7*DAY;
 function validated(d,s,now=Date.now()){
- if(s==="XAG"){if(!pos(d?.xagUsd)||!time(d.updatedAt,now,4*DAY)||!time(d.fetchedAt,now,2*DAY))throw Error("invalid silver");
+ if(s==="XAG"&&d?.version!=="v526"){if(!pos(d?.xagUsd)||!time(d.updatedAt,now,4*DAY)||!time(d.fetchedAt,now,2*DAY))throw Error("invalid silver");
   const fx=pos(d.usdKrw)&&fxDate(d.fxDate,now)?{usdKrw:d.usdKrw,date:d.fxDate}:null;
   d={version:"v526",symbol:s,priceUsd:d.xagUsd,updatedAt:d.updatedAt,fx,krw:fx?{perGram:d.xagUsd*fx.usdKrw/OZ,perDon:d.xagUsd*fx.usdKrw/OZ*3.75}:null,dataStatus:{quoteFetchedAt:d.fetchedAt,quote:"fresh"}};
  }
@@ -17,13 +17,24 @@ function validated(d,s,now=Date.now()){
 }
 const won=n=>pos(n)?Math.round(n).toLocaleString("ko-KR")+"원":"—",usd=n=>pos(n)?"$"+n.toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2}):"—";
 const root=document.getElementById("home-metal-overview");if(!root)return;
-const button=root.querySelector("#hm-refresh"),state=root.querySelector("#hm-state");
+const button=root.querySelector("#hm-refresh"),state=root.querySelector("#hm-state"),last={};
+for(const s of METALS){try{const card=root.querySelector('[data-hm-symbol="'+s+'"]');last[s]=JSON.parse(card.getAttribute("data-hm-snapshot")||"null")}catch{last[s]=null}}
 const stamp=d=>new Date(d).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
 function render(card,d){
  const put=(k,v)=>{card.querySelector('[data-hm="'+k+'"]').textContent=v};
  put("don",won(d.krw?.perDon));put("gram",won(d.krw?.perGram));put("usd",usd(d.priceUsd));put("time","가격 "+stamp(d.updatedAt)+" (KST)"+(d.fx?" · 환율 "+d.fx.date:""));
  put("status",(d.state==="saved"?"최근 저장 시세":"가격 기준값 확인")+(d.krw?"":" · 환율 확인 필요"));
 }
+function unavailable(card,s){
+ try{const d=validated(last[s],s);render(card,d);card.querySelector('[data-hm="status"]').textContent="갱신 실패 · 유효한 이전 저장값"+(d.krw?"":" · 환율 확인 필요")}
+ catch{for(const k of ["don","gram","usd"])card.querySelector('[data-hm="'+k+'"]').textContent="—";card.querySelector('[data-hm="time"]').textContent="유효한 가격 기준시각 없음";card.querySelector('[data-hm="status"]').textContent="시세 확인 불가"}
+}
+window.addEventListener("st:silver-current",e=>{
+ try{const raw=e.detail?.quote,d=validated(raw,"XAG"),card=root.querySelector('[data-hm-symbol="XAG"]');
+  if(last.XAG&&Date.parse(last.XAG.updatedAt)>Date.parse(d.updatedAt))return;
+  last.XAG=raw;if(e.detail.stale)d.state="saved";render(card,d)
+ }catch{}
+});
 let busy=false;
 button.addEventListener("click",async()=>{
  if(busy)return;busy=true;button.disabled=true;state.textContent="네 금속의 기존 시세 API를 확인 중입니다.";
@@ -31,8 +42,8 @@ button.addEventListener("click",async()=>{
  try{
   const results=await Promise.allSettled(METALS.map(async s=>{
    const card=root.querySelector('[data-hm-symbol="'+s+'"]');
-   try{const r=await fetch(s==="XAG"?"/api/current?v=494":"/api/market-quote-v526?symbol="+s,{signal:controller.signal,headers:{Accept:"application/json"}});if(!r.ok)throw Error("http");const d=validated(await r.json(),s);render(card,d);return d.krw!==null}
-   catch{const old=card.querySelector('[data-hm="status"]');old.textContent=card.querySelector('[data-hm="usd"]').textContent==="—"?"시세 확인 불가":"갱신 실패 · 이전 표시값";return false}
+   try{const r=await fetch(s==="XAG"?"/api/current?v=494":"/api/market-quote-v526?symbol="+s,{signal:controller.signal,headers:{Accept:"application/json"}});if(!r.ok)throw Error("http");const raw=await r.json(),d=validated(raw,s);last[s]=raw;render(card,d);return d.krw!==null}
+   catch{unavailable(card,s);return false}
   }));
   const ok=results.filter(r=>r.status==="fulfilled"&&r.value).length;
   state.textContent=(ok===4?"네 금속의 원화 환산값을 확인했습니다.":ok+"개 금속 원화 환산값 확인 · 나머지는 환율 또는 시세 연결 확인 필요.")+" 금속별 가격 기준시각과 환율 기준일은 다를 수 있습니다.";

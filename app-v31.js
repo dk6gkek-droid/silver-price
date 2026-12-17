@@ -22,7 +22,7 @@ async function load(){
    $("apiStatus").textContent=stale?"최근 저장 시세 · 연결 대기":"시세 기준값 확인";
    if(!stale)$("apiStatus").classList.add("ok");
    $("updatedAt").textContent=STQuote.stamp(d.updatedAt);if($("fxDate"))$("fxDate").textContent=d.fxDate||"기준일 미제공";
-   render();setTimeout(loadPremium,700)
+   render();try{window.dispatchEvent(new CustomEvent("st:silver-current",{detail:{quote:d,stale}}))}catch{}setTimeout(loadPremium,700)
  }catch(e){$("apiStatus").textContent=document.querySelector(".v48-snapshot-note")&&/\d/.test($("priceDonHero").textContent)?"최근 저장 시세 · 새 연결 실패":"현재 시세 연결 확인 필요";if(!/\d/.test($("priceDonHero").textContent))$("priceDonHero").textContent="가격 확인 불가";setTimeout(loadPremium,700)}
  try{
    const {d,stale}=await getStable(API.history+"?days=370","st_history_v36",7*24*60*60*1000);

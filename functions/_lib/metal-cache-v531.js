@@ -11,7 +11,7 @@ const CLAIM="UPDATE metal_cache_v531 SET token=?1,lock_until=?2 WHERE resource=?
 const STORE="UPDATE metal_cache_v531 SET payload=?1,due=?2,diagnostic=?3,lock_until=0,token='' WHERE resource=?4 AND token=?5 RETURNING resource";
 const parse=s=>{try{return JSON.parse(s)}catch{return null}},q=(db,s,...a)=>db.prepare(s).bind(...a);
 function safe(check,d,now){try{return !!d&&check(d,now)}catch{return false}}
-export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFactory=()=>crypto.randomUUID()){
+export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFactory=()=>crypto.randomUUID(),pause=ms=>new Promise(resolve=>setTimeout(resolve,ms))){
  const source=name.startsWith("history-")?"history":name.startsWith("spot-")?"spot":"fx";
  const fxHistory=FX_NAMES.has(name),ptShort=name==="history-XPT-365";
  if(!db||(!names.has(name)&&!fxHistory&&!ptShort))throw tagged(source,"invalid_cache");
@@ -29,9 +29,24 @@ export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFac
  if(!r&&(fxHistory||ptShort)){try{await conn.prepare(ptShort?PT_DDL:FX_DDL).run();await q(conn,ptShort?PT_INSERT:FX_INSERT,name).run();r=await readRow()}catch{throw tagged(source,"invalid_cache")}}
  if(!r)throw tagged(source,"invalid_cache");
  let now=clock();
- if(r.due>now||r.lock_until>now)return view(r,now);
+ // Cold followers read the lock owner's result without claiming or calling upstream.
+ const waitForOwner=async row=>{
+  let t=clock();
+  if(row?.due>t||safe(check,parse(row?.payload),t)||!(row?.lock_until>t))return view(row,t);
+  const delays=source==="spot"||name==="fx-usd-krw"?[250,750,1500,2500,3000,4000]:[500,1500,3000,5000,6000];
+  for(const ms of delays){
+   await pause(ms);
+   const primary=typeof db.withSession==="function"?db.withSession("first-primary"):db;
+   try{row=await q(primary,sql(SELECT),name).first()}catch{throw tagged(source,"invalid_cache")}
+   t=clock();
+   if(row?.due>t||safe(check,parse(row?.payload),t)||!(row?.lock_until>t))return view(row,t);
+  }
+  return view(row,clock());
+ };
+ if(r.due>now)return view(r,now);
+ if(r.lock_until>now)return waitForOwner(r);
  const token=tokenFactory();let claim;try{claim=await q(conn,sql(CLAIM),token,now+120000,name,now).first()}catch{throw tagged(source,"invalid_cache")}
- if(!claim)return view(await readRow(),clock());
+ if(!claim)return waitForOwner(await readRow());
  let data=null,diagnostic=null,due;
  try{
   data=await load(parse(r.payload));if(!safe(check,data,clock()))throw tagged(source,source==="history"?"history_schema":source==="spot"?"quote_schema":"fx_schema");
