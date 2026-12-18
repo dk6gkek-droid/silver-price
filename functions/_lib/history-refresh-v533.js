@@ -8,8 +8,16 @@ export function planHistory(symbol,short,saved,now){
  // A previously complete baseline is eligible even if the last refresh was delayed.
  // Limit overlap recovery to 60 days; require good historic coverage up to the actual last date.
  const baseline=last&&first&&Date.parse(to)-Date.parse(last)<=60*DAY&&summarize(old.filter(r=>r.date>=target).map(r=>({date:r.date,price:r.priceUsd})),target,last).period.complete;
- const start=baseline?isoDay(Math.max(Date.parse(from),Date.parse(last)-34*DAY)):from;
- return {from,to,start,old,incremental:!!baseline};
+ // Palladium can have a shorter observed history. Probe the full range weekly
+ // while maintaining the recent tail. Never infer coverage from refresh mode.
+ const fullAt=saved?.lastFullAt??(saved?.refreshMode==="full"?saved.fetchedAt:null);
+ const age=now-Date.parse(fullAt);
+ const tail=isoDay(Date.parse(to)-364*DAY);
+ const partial=symbol==="XPD"&&!short&&!baseline&&age>=0&&age<7*DAY&&first<tail&&
+  summarize(old.filter(r=>r.date>=tail).map(r=>({date:r.date,price:r.priceUsd})),tail,to).period.complete;
+ const incremental=!!(baseline||partial);
+ const start=incremental?isoDay(Math.max(Date.parse(from),Date.parse(last)-34*DAY)):from;
+ return {from,to,start,old,incremental,lastFullAt:fullAt};
 }
 export function mergeHistory(symbol,plan,raw,now){
  const incoming=normalizeDaily(raw,plan.start,plan.to);
@@ -28,5 +36,5 @@ export function mergeHistory(symbol,plan,raw,now){
  if(rows.length<20)throw tagged("history","history_schema");
  const last=rows.at(-1).day;
  if(Date.parse(plan.to)-Date.parse(last)>7*DAY)throw tagged("history","history_schema");
- return {symbol,rows,fetchedAt:new Date(now).toISOString(),refreshMode:plan.incremental?"incremental":"full"};
+ return {symbol,rows,fetchedAt:new Date(now).toISOString(),lastFullAt:plan.incremental?plan.lastFullAt:new Date(now).toISOString(),refreshMode:plan.incremental?"incremental":"full"};
 }

@@ -28,9 +28,25 @@ function draw(d){const svg=$("mc-chart"),empty=$("mc-empty");svg.replaceChildren
  for(const s of METALS){let path="",prev=null;for(const r of d.points){const split=!prev||(Date.parse(r.date)-Date.parse(prev.date))/DAY>(d.days<=370?14:45);path+=(split?"M":"L")+x(r).toFixed(2)+" "+y(r.values[s]).toFixed(2)+" ";prev=r}svg.append(svgEl("path",{d:path,fill:"none",stroke:COLORS[s],"stroke-width":2.5,"stroke-linejoin":"round","stroke-linecap":"round","stroke-dasharray":DASH[s]}))}
  svg.append(svgEl("text",{x:left,y:h-9,"font-size":11,fill:"#555b64"},d.period.actualFrom),svgEl("text",{x:right,y:h-9,"text-anchor":"end","font-size":11,fill:"#555b64"},d.period.actualTo));svg.setAttribute("aria-label","銀・金・プラチナ・パラジウムの価格指数。最初の共通観測日を100とする。"+d.period.actualFrom+"から"+d.period.actualTo+"まで");svg.removeAttribute("hidden");svg.hidden=false;empty.hidden=true;}
 let active=null,current=null;
-function show(d,c){current=d;cards(d,c);draw(d);const p=d.period;$("mc-period-note").textContent=p?"表示期間："+p.actualFrom+" ~ "+p.actualTo+" · 共通の日次観測 "+p.observations.toLocaleString("ja-JP")+"日・"+(d.days<=370?"日次":"月内最後の観測値")+"・初期値100":"";$("mc-state").textContent=d.state==="complete"?"共通期間の比較完了・過去の価格変化に基づく":d.state==="partial"?"指定期間（"+d.requestedFrom+"〜"+d.requestedTo+"）の一部のみ表示。4金属の共通データが不足しているため、順位・評価額・期間統計は表示しません。":"4金属または為替のデータが不足しています。時間をおいて再度お試しください。";const source=$("mc-source-status");source.replaceChildren();for(const s of d.statuses)source.append(el("p",NAMES[s.symbol]+" · "+(s.available?s.actualFrom+" ~ "+s.actualTo+" / "+s.observations+"価格観測日":"データ未確認")));if(c==="JPY")source.append(el("p","為替・"+(d.fxAvailable?"保存データ確認":"データ未確認")));}
+// At most twelve combinations, confined to this page. Never reuse across UTC days.
+const recentResults=new Map();
+function show(d,c){current=d;cards(d,c);draw(d);const p=d.period;$("mc-period-note").textContent=p?"表示期間："+p.actualFrom+" ~ "+p.actualTo+" · 共通の日次観測 "+p.observations.toLocaleString("ja-JP")+"日・"+(d.days<=370?"日次":"月内最後の観測値")+"・初期値100":"";$("mc-state").textContent=d.state==="complete"?"共通期間の比較完了・過去の価格変化に基づく":d.state==="partial"?"指定期間（"+d.requestedFrom+"〜"+d.requestedTo+"）の一部のみ表示。4金属の共通データが不足しているため、順位・評価額・期間統計は表示しません。":"4金属または為替のデータが不足しています。時間をおいて再度お試しください。";if(d.state==="partial"&&p){
+  const later=d.statuses.filter(s=>s.available&&date(s.actualFrom)&&s.actualFrom>d.requestedFrom&&s.actualFrom===p.actualFrom);
+  if(later.length)$("mc-state").textContent+=" "+later.map(s=>NAMES[s.symbol]).join("・")+"の価格データは"+p.actualFrom+"からです。";
+ }
+ if(d.fxSaved||d.statuses.some(s=>s.saved))$("mc-state").textContent+=" 一部に保存データを使用しています。";
+ const source=$("mc-source-status");source.replaceChildren();for(const s of d.statuses)source.append(el("p",NAMES[s.symbol]+" · "+(s.available?s.actualFrom+" ~ "+s.actualTo+" / "+s.observations+"価格観測日"+(s.saved?"（保存値）":""):"データ未確認")));if(c==="JPY")source.append(el("p","為替・"+(d.fxAvailable?"保存データ確認":"データ未確認")));}
 async function load(event){event.preventDefault();if(active)return;const form=$("mc-form"),c=form.querySelector('input[name="currency"]:checked').value,days=Number($("mc-days").value),controller=new AbortController();active=controller;const timer=setTimeout(()=>controller.abort(),75000),button=$("mc-load");button.disabled=true;for(const input of form.querySelectorAll("input,select"))input.disabled=true;current=null;cards(null,c);draw(null);$("mc-empty").textContent="価格データを確認しています。";$("mc-state").textContent="4金属の共通観測日を確認しています。";$("mc-period-note").textContent="";$("mc-source-status").replaceChildren();
- try{const r=await fetch("/api/jp-comparison-v5392?currency="+c+"&days="+days,{cache:"no-store",signal:controller.signal,headers:{Accept:"application/json"}});if(!r.ok)throw Error("http");show(validate(await r.json(),c,days),c)}catch{$("mc-state").textContent="比較データを取得できませんでした。短い期間を選ぶか、再度お試しください。";$("mc-empty").textContent="チャート取得不可";}finally{clearTimeout(timer);active=null;button.disabled=false;for(const input of form.querySelectorAll("input,select"))input.disabled=false}}
+ try{
+  const key=c+":"+days,hit=recentResults.get(key),now=Date.now();
+  if(hit&&now>=hit.at&&now-hit.at<60000&&hit.data.requestedTo===new Date(now-DAY).toISOString().slice(0,10)){
+   show(validate(hit.data,c,days),c);
+   return;
+  }
+  const r=await fetch("/api/jp-comparison-v5392?currency="+c+"&days="+days,{cache:"no-store",signal:controller.signal,headers:{Accept:"application/json"}});if(!r.ok)throw Error("http");const data=validate(await r.json(),c,days);
+  if(data.state!=="unavailable"&&!data.fxSaved&&data.statuses.every(s=>!s.saved&&Number.isFinite(Date.parse(s.fetchedAt))&&Date.now()-Date.parse(s.fetchedAt)<7*DAY-60000)&&
+   (c==="USD"||Date.now()-Date.parse(data.fxFetchedAt)<7*DAY-60000))recentResults.set(key,{data,at:Date.now()});
+  show(data,c)}catch{$("mc-state").textContent="比較データを取得できませんでした。短い期間を選ぶか、再度お試しください。";$("mc-empty").textContent="チャート取得不可";}finally{clearTimeout(timer);active=null;button.disabled=false;for(const input of form.querySelectorAll("input,select"))input.disabled=false}}
 $("mc-form").addEventListener("change",()=>{
  if(active)return;
  current=null;

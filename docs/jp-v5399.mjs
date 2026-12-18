@@ -1,0 +1,77 @@
+import assert from "node:assert/strict";
+import {DatabaseSync} from "node:sqlite";
+import {sharedMetal} from "../functions/_lib/metal-cache-v531.js";
+import {tagged} from "../functions/_lib/diagnostics-v529r2.js";
+import {planHistory,mergeHistory} from "../functions/_lib/history-refresh-v533.js";
+import {DAY,isoDay,windowDates} from "../functions/_lib/multi-asset-v526.js";
+import {getJpySpotFx} from "../functions/_lib/jp-metals-v539.js";
+import {buildJpComparison} from "../functions/_lib/jp-comparison-v5392.js";
+const now=Date.now(),iso=t=>new Date(t).toISOString();
+const sql=new DatabaseSync(":memory:");
+sql.exec("CREATE TABLE metal_cache_v531(resource TEXT PRIMARY KEY,payload TEXT,due INTEGER DEFAULT 0,diagnostic TEXT,token TEXT DEFAULT '',lock_until INTEGER DEFAULT 0); INSERT INTO metal_cache_v531(resource) VALUES('spot-XAU')");
+let failWrite=false;
+const db={prepare(query){
+ const stmt=sql.prepare(query);
+ return {bind(...args){return {first:async()=>{
+  if(failWrite&&query.includes("SET payload"))throw Error("storage");
+  return stmt.get(Object.fromEntries(args.map((v,i)=>[String(i+1),v])));
+ },run:async()=>stmt.run(Object.fromEntries(args.map((v,i)=>[String(i+1),v])))}},run:async()=>stmt.run()};
+}};
+let t=now,count=0;
+const run=load=>sharedMetal(db,"spot-XAU",3600000,(d,time)=>d.value>0&&time-d.ts<2*DAY,load,()=>t,()=>crypto.randomUUID(),()=>new Promise(r=>setImmediate(r)));
+const load=async()=>{++count;return {value:10,ts:t}};
+const results=await Promise.all(Array.from({length:24},()=>run(load)));
+assert.equal(count,1);
+assert.ok(results.every(d=>d.value===10));
+t+=3600001;
+const held=await run(async()=>{throw tagged("spot","upstream_http",429)});
+assert.equal(held.state,"saved");
+assert.equal(held.ts,now);
+assert.equal((await run(load)).diagnostic.upstreamStatus,429);
+assert.equal(count,1);
+t+=3600001;
+failWrite=true;
+assert.equal((await run(async()=>({value:20,ts:t}))).value,10);
+t+=3*DAY;
+await assert.rejects(run(load));
+failWrite=false;
+await assert.rejects(run(async()=>({value:-1,ts:t})));
+t+=3600001;
+const latest=await run(async()=>{
+ sql.prepare("UPDATE metal_cache_v531 SET payload=?,token='winner',due=?").run(JSON.stringify({value:30,ts:t}),t+10000);
+ return {value:40,ts:t};
+});
+assert.equal(latest.value,30);
+globalThis.caches={default:{match:async()=>null}};
+let fxCalls=0;
+globalThis.fetch=async()=>Response.json({base:"USD",quote:"JPY",date:isoDay(now-fxCalls++*DAY),rate:151});
+const context={env:{COPPER_DB:db}};
+const a=await getJpySpotFx(context);
+sql.exec("UPDATE metal_jpy_cache_v539 SET due=0");
+const b=await getJpySpotFx(context);
+assert.equal(fxCalls,2);
+assert.equal(b.state,"saved");
+assert.equal(b.raw.date,a.raw.date);
+assert.equal(b.fetchedAt,a.fetchedAt);
+const rows=Array.from({length:3000},(_,i)=>({day:isoDay(now-(3000-i)*DAY),avg_price:100+i}));
+const base={symbol:"XPD",rows,refreshMode:"full",fetchedAt:iso(now-DAY)};
+const plan=planHistory("XPD",false,base,now);
+assert.equal(plan.incremental,true);
+const tail=rows.filter(x=>x.day>=plan.start);
+assert.equal(tail.length,35);
+assert.throws(()=>mergeHistory("XPD",plan,tail.slice(1),now));
+const merged=mergeHistory("XPD",plan,tail,now);
+assert.deepEqual(merged.rows,rows);
+assert.equal(planHistory("XPD",false,merged,now+6*DAY).incremental,false);
+assert.equal(planHistory("XPD",false,{...base,rows:rows.slice(0,-20)},now).incremental,false);
+assert.equal(planHistory("XAU",false,{...base,symbol:"XAU"},now).incremental,false);
+const raw=Object.fromEntries(["XAG","XAU","XPT","XPD"].map(symbol=>[symbol,{...merged,symbol}]));
+raw.XPD.state="saved";
+for(const days of [365,3652,7305]){
+ const {from,to}=windowDates(days,now);
+ const d=buildJpComparison(raw,null,"USD",from,to,days,now);
+ assert.equal(d.statuses[3].saved,true);
+ assert.equal(d.state,days===365?"complete":"partial");
+ if(days>365){assert.equal(d.ranking,null);assert.ok(d.assets.every(x=>x.stats===null))}
+}
+console.log("PASS: 24 cold readers, 1 load; 429, expiry, storage failure, lock race, FX rollback, bounded palladium refresh and comparison coverage");
