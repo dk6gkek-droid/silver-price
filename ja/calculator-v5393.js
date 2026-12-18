@@ -7,10 +7,12 @@ const validTime=(s,now,max)=>typeof s==="string"&&Number.isFinite(Date.parse(s))
 const validDay=(s,now)=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number.isFinite(Date.parse(s))&&new Date(Date.parse(s)).toISOString().slice(0,10)===s&&Date.parse(s)<=now&&now-Date.parse(s)<=7*DAY;
 function validateQuote(d,s,now=Date.now()){
  if(!Object.hasOwn(METALS,s))return null;
- if(s==="XAG"&&d?.currency==="JPY"){d={version:"jp539",symbol:s,priceUsd:d.xagUsd,updatedAt:d.updatedAt,quoteFetchedAt:d.fetchedAt,fxFetchedAt:d.fxFetchedAt??d.fetchedAt,fx:{usdJpy:d.usdJpy,date:d.fxDate},quoteState:d.status==="saved"?"saved":"confirmed"}}
+ if(s==="XAG"&&d?.currency==="JPY"){
+  if(!["reference","saved"].includes(d.status)||!pos(d.xagUsd)||!pos(d.usdJpy)||!pos(d.jpyPerGram)||Math.abs(d.jpyPerGram/(d.xagUsd*d.usdJpy/OZ)-1)>1e-8)return null;
+  d={version:"jp539",symbol:s,priceUsd:d.xagUsd,updatedAt:d.updatedAt,quoteFetchedAt:d.fetchedAt,fxFetchedAt:d.fxFetchedAt??d.fetchedAt,fx:{usdJpy:d.usdJpy,date:d.fxDate},fxState:d.fxState,quoteState:d.status==="saved"?"saved":"confirmed"}}
  if(d?.version!=="jp539"||d.symbol!==s||!pos(d.priceUsd)||!validTime(d.updatedAt,now,4*DAY)||!validTime(d.quoteFetchedAt,now,2*DAY))return null;
  const fx=pos(d.fx?.usdJpy)&&validDay(d.fx.date,now)&&validTime(d.fxFetchedAt??d.quoteFetchedAt,now,2*DAY)?{usdJpy:d.fx.usdJpy,date:d.fx.date}:null;
- return {symbol:s,priceUsd:d.priceUsd,updatedAt:d.updatedAt,fx,state:d.quoteState==="saved"?"saved":"confirmed"};
+ return {symbol:s,priceUsd:d.priceUsd,updatedAt:d.updatedAt,fx,state:d.quoteState==="saved"||d.fxState==="saved"||now-Date.parse(d.updatedAt)>DAY?"saved":"confirmed"};
 }
 function calculate(amount,unit,purity,quote){
  if(!pos(amount)||!Object.hasOwn(UNITS,unit)||!pos(purity)||purity>100)return null;
@@ -27,7 +29,7 @@ function options(s){preset.replaceChildren();const choices=[["純金属（100%�
 function render(){
  const s=getSymbol(),quote=validateQuote(snapshots[s],s),r=calculate(amount.valueAsNumber,unit.value,purity.valueAsNumber,quote);
  set("mcalc-name",METALS[s].name+"・含有金属の価値");$("mcalc-detail").href=METALS[s].path;
- set("mcalc-price-time",quote?"価格基準 "+new Date(quote.updatedAt).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})+" JST"+(quote.fx?" ・為替基準日 "+quote.fx.date:" ・為替未確認"):"価格基準日時：未確認");
+ set("mcalc-price-time",quote?"価格基準 "+new Date(quote.updatedAt).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo"})+" JST"+(quote.fx?" ・為替基準日 "+quote.fx.date+"（1 USD＝"+quote.fx.usdJpy.toLocaleString("ja-JP",{maximumFractionDigits:6})+"円）":" ・為替未確認"):"価格基準日時：未確認");
  set("mcalc-spot",quote?usd(quote.priceUsd):"—");set("mcalc-status",quote?(errors[s]?"更新失敗・有効な保存値":quote.state==="saved"?"保存参考価格":"参考価格")+(quote.fx?"":" ・円換算不可"):errors[s]?"価格取得不可。再度お試しください。":"有効な保存値なし。参考価格を更新してください。");
  set("mcalc-input-state",r?"":"重さは0より大きく1,000kg以下、純度は0より大きく100%以下で入力してください。");
  set("mcalc-jpy",r?money(r.jpy):"—");set("mcalc-usd",r?usd(r.usd):"—");set("mcalc-total",r?fmt(r.grams)+"g":"—");set("mcalc-fine",r?fmt(r.fine)+"g":"—");set("mcalc-convert",r?fmt(r.kg)+"kg / "+fmt(r.oz)+" oz t":"—");set("mcalc-pergram",r?money(r.perGram):"—");

@@ -37,7 +37,7 @@ export function jpOverviewHTML(data={},publicJp=false){
 }
 export async function applyJpOverview(rw,c,publicJp=false){
  let d={};try{d=await readJpCalculator(c)}catch{}
- rw.on("head",{element(e){e.append('<script defer src="/ja/overview-v5395.js?v=5397"></script>',{html:true})}});
+ rw.on("head",{element(e){e.append('<script defer src="/ja/overview-v5395.js?v=5398"></script>',{html:true})}});
  rw.on(".jp-shortcuts-tools",{element(e){e.after(jpOverviewHTML(d,publicJp),{html:true})}});
  return rw;
 }

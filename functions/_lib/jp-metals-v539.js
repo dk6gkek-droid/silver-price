@@ -39,14 +39,17 @@ export function jpyQuote(symbol,spot,fx,now=Date.now()){
  return {version:"jp539",...q,quoteFetchedAt:spot.fetchedAt,quoteState:spot.state||"saved",fx:f?{usdJpy:f.rate,date:f.date}:null,jpy:positive(g)?{perGram:g,per100g:g*100,perKg:g*1000,perTroyOz:g*OZ}:null,fxFetchedAt:f?fx.fetchedAt:null,fxState:f?(fx.state||"saved"):"unavailable"};
 }
 export async function getJpySpotFx(c){
- const edge=legacyJpyFx(await readLegacyJpy());
- try{return await sharedMetal(c.env.COPPER_DB,"fx-usd-jpy",3600000,validJpyFx,async saved=>{
+ const legacy=await readLegacyJpy(),edge=legacyJpyFx(legacy);
+ try{const shared=await sharedMetal(c.env.COPPER_DB,"fx-usd-jpy",3600000,validJpyFx,async saved=>{
   // A fresh legacy observation can seed an empty or older D1 row; never reset its timestamp.
   const now=Date.now();
   if(edge&&now-Date.parse(edge.fetchedAt)<3600000&&(!validJpyFx(saved,now)||parseJpy(edge.raw,now).date>=parseJpy(saved.raw,now).date&&Date.parse(edge.fetchedAt)>Date.parse(saved.fetchedAt)))return {raw:edge.raw,fetchedAt:edge.fetchedAt};
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
   try{const r=await fetch("https://api.frankfurter.dev/v2/rate/USD/JPY",{headers:{Accept:"application/json"},signal:ctrl.signal,redirect:"manual"});if(!r.ok)throw tagged("fx","upstream_http",r.status);return {raw:await r.json(),fetchedAt:new Date().toISOString()}}finally{clearTimeout(timer)}
- });}catch(e){if(validJpyFx(edge))return edge;throw e}
+ });
+ // Match the cache-only detail, overview and calculator selection, including a fresh D1 hit.
+ return chooseJpyFx(shared,legacy);
+ }catch(e){if(validJpyFx(edge))return edge;throw e}
 }
 export function jpyRates(raw){
  const m=new Map(),bad=new Set();for(const r of Array.isArray(raw)?raw:[]){const d=dayKey(r?.date),v=num(r?.rate);if(r?.base!=="USD"||r?.quote!=="JPY"||!d||!positive(v))continue;if(m.has(d)&&m.get(d)!==v)bad.add(d);else m.set(d,v)}for(const d of bad)m.delete(d);return m
