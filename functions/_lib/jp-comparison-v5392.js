@@ -5,9 +5,11 @@ import {COMPARE_METALS,validSnapshot} from "./metal-comparison-v535.js";
 export function buildJpComparison(raw,fx,currency,from,to,days,now){
  if(!["JPY","USD"].includes(currency))throw Error("invalid_currency");
  const daily=COMPARE_METALS.map(symbol=>validSnapshot(raw[symbol],symbol,now)?normalizeDaily(raw[symbol].rows,from,to).rows:[]);
- const statuses=COMPARE_METALS.map((symbol,i)=>{const rows=daily[i],p=summarize(rows.map(r=>({date:r.date,price:r.priceUsd})),from,to).period;return {symbol,available:rows.length>0,observations:rows.length,actualFrom:p.actualFrom,actualTo:p.actualTo,complete:p.complete}});
+ const statuses=COMPARE_METALS.map((symbol,i)=>{const rows=daily[i],p=summarize(rows.map(r=>({date:r.date,price:r.priceUsd})),from,to).period;const snapshot=raw[symbol];
+  const saved=snapshot?.state==="saved"||snapshot?.cacheState==="stale";
+  return {symbol,saved,fetchedAt:rows.length?snapshot.fetchedAt:null,available:rows.length>0,observations:rows.length,actualFrom:p.actualFrom,actualTo:p.actualTo,complete:p.complete}});
  const rates=currency==="JPY"&&validSnapshot(fx,"FX",now)?jpyRates(fx.rows):null,fxAvailable=currency==="USD"||!!rates?.size;
- const base={currency,days,requestedFrom:from,requestedTo:to,generatedAt:new Date(now).toISOString(),statuses,fxAvailable,fxFetchedAt:currency==="JPY"&&fxAvailable?fx.fetchedAt:null,period:null,assets:[],points:[],ranking:null};
+ const base={currency,days,requestedFrom:from,requestedTo:to,generatedAt:new Date(now).toISOString(),statuses,fxAvailable,fxSaved:currency==="JPY"&&fx?.state==="saved",fxFetchedAt:currency==="JPY"&&fxAvailable?fx.fetchedAt:null,period:null,assets:[],points:[],ranking:null};
  if(!fxAvailable||statuses.some(s=>!s.available))return {...base,state:"unavailable"};
  const maps=daily.map(rows=>new Map(rows.flatMap(r=>{const rate=rates?rates.get(r.date):1,price=r.priceUsd*rate;return positive(rate)&&positive(price)?[[r.date,price]]:[]})));
  const dates=[...maps[0].keys()].filter(d=>maps.every(m=>m.has(d))).sort();

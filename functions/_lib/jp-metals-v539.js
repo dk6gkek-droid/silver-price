@@ -45,11 +45,15 @@ export async function getJpySpotFx(c){
   const now=Date.now();
   if(edge&&now-Date.parse(edge.fetchedAt)<3600000&&(!validJpyFx(saved,now)||parseJpy(edge.raw,now).date>=parseJpy(saved.raw,now).date&&Date.parse(edge.fetchedAt)>Date.parse(saved.fetchedAt)))return {raw:edge.raw,fetchedAt:edge.fetchedAt};
   const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),12000);
-  try{const r=await fetch("https://api.frankfurter.dev/v2/rate/USD/JPY",{headers:{Accept:"application/json"},signal:ctrl.signal,redirect:"manual"});if(!r.ok)throw tagged("fx","upstream_http",r.status);return {raw:await r.json(),fetchedAt:new Date().toISOString()}}finally{clearTimeout(timer)}
+  try{const r=await fetch("https://api.frankfurter.dev/v2/rate/USD/JPY",{headers:{Accept:"application/json"},signal:ctrl.signal,redirect:"manual"});if(!r.ok)throw tagged("fx","upstream_http",r.status);const raw=await r.json(),time=Date.now();
+   if(validJpyFx(saved,time)&&parseJpy(raw,time).date<parseJpy(saved.raw,time).date)throw tagged("fx","fx_schema");
+   return {raw,fetchedAt:new Date(time).toISOString()}}finally{clearTimeout(timer)}
  });
  // Match the cache-only detail, overview and calculator selection, including a fresh D1 hit.
  return chooseJpyFx(shared,legacy);
- }catch(e){if(validJpyFx(edge))return edge;throw e}
+ }catch(e){const fallback=chooseJpyFx(await readD1Jpy(c),legacy);
+  if(fallback)return {...fallback,state:"saved"};
+  throw e}
 }
 export function jpyRates(raw){
  const m=new Map(),bad=new Set();for(const r of Array.isArray(raw)?raw:[]){const d=dayKey(r?.date),v=num(r?.rate);if(r?.base!=="USD"||r?.quote!=="JPY"||!d||!positive(v))continue;if(m.has(d)&&m.get(d)!==v)bad.add(d);else m.set(d,v)}for(const d of bad)m.delete(d);return m

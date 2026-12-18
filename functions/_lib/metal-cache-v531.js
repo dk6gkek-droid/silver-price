@@ -22,8 +22,9 @@ export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFac
  // Separate table; existing precious/copper rows never changed.
  const sql=s=>jpy?s.replace("metal_cache_v531","metal_jpy_cache_v539"):fxHistory?s.replace("metal_cache_v531","metal_fx_cache_v5313"):ptShort?s.replace("metal_cache_v531","metal_pt_cache_v5321"):s;
  const view=(r,now)=>{
+  if(!r)throw tagged(source,"invalid_cache");
   const data=parse(r?.payload),diag=parse(r?.diagnostic);
-  if(safe(check,data,now))return {...data,state:diag?"saved":"cached",diagnostic:diag?safeDiagnostic(diag):null};
+  if(safe(check,data,now))return {...data,state:diag||r.due<=now?"saved":"cached",diagnostic:diag?safeDiagnostic(diag):null};
   const d=diag?safeDiagnostic(diag):{source,code:"cooldown",upstreamStatus:null};throw tagged(d.source,d.code,d.upstreamStatus)
  };
  const readRow=async()=>{try{return await q(conn,sql(SELECT),name).first()}catch{throw tagged(source,"invalid_cache")}};
@@ -58,8 +59,18 @@ export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFac
  }catch(e){
   diagnostic=fromError(e);const saved=parse(r.payload);data=safe(check,saved,clock())?saved:null;due=clock()+3600000;
  }
- let done;try{done=await q(conn,sql(STORE),data?JSON.stringify(data):diagnostic?r.payload:null,due,diagnostic?JSON.stringify(diagnostic):null,name,token).first()}catch{throw tagged(source,"invalid_cache")}
- if(!done)throw tagged(source,"cooldown");
+ let done;try{done=await q(conn,sql(STORE),data?JSON.stringify(data):diagnostic?r.payload:null,due,diagnostic?JSON.stringify(diagnostic):null,name,token).first()}catch{
+  // A failed write cannot confirm freshness. Preserve a still-valid old value.
+  const saved=parse(r.payload);
+  if(safe(check,saved,clock()))return {...saved,state:"saved",diagnostic:{source,code:"invalid_cache",upstreamStatus:null}};
+  throw tagged(source,"invalid_cache");
+ }
+ if(!done){
+  // Our lock expired. Only the current owner's snapshot is authoritative.
+  const current=await readRow();
+  if(current?.payload)return view(current,clock());
+  throw tagged(source,"cooldown");
+ }
  if(!data)throw tagged(diagnostic?.source,diagnostic?.code,diagnostic?.upstreamStatus);
  return {...data,state:diagnostic?"saved":"fresh",diagnostic}
 }
