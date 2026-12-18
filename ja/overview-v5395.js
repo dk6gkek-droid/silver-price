@@ -12,7 +12,7 @@ function validate(d,s,now=Date.now()){
  }
  if(d?.version!=="jp539"||d.symbol!==s||!positive(d.priceUsd)||!recent(d.updatedAt,now,4*DAY)||!recent(d.quoteFetchedAt,now,2*DAY))return null;
  const fx=positive(d.fx?.usdJpy)&&day(d.fx.date,now)&&recent(d.fxFetchedAt??d.quoteFetchedAt,now,2*DAY)?d.fx:null,g=fx?d.priceUsd*fx.usdJpy/OZ:null;
- return {priceUsd:d.priceUsd,updatedAt:d.updatedAt,fx,perGram:positive(g)?g:null,state:d.quoteState==="saved"||now-Date.parse(d.updatedAt)>DAY?"saved":"reference"};
+ return {priceUsd:d.priceUsd,updatedAt:d.updatedAt,fx,perGram:positive(g)?g:null,state:d.quoteState==="saved"||d.fxState==="saved"||now-Date.parse(d.updatedAt)>DAY?"saved":"reference"};
 }
 const root=document.getElementById("jp-metal-overview");if(!root)return;
 const cards=Object.fromEntries(SYMBOLS.map(s=>[s,root.querySelector('[data-jmo-symbol="'+s+'"]')])),snapshots={};
@@ -21,7 +21,7 @@ const stamp=d=>new Date(d).toLocaleString("ja-JP",{timeZone:"Asia/Tokyo",year:"n
 function render(s,failed=false){
  const d=validate(snapshots[s],s),card=cards[s],put=(k,v)=>{card.querySelector('[data-jmo="'+k+'"]').textContent=v};
  put("gram",yen(d?.perGram));put("100g",yen(d?.perGram===null?null:d?.perGram*100));put("usd",usd(d?.priceUsd));
- put("time",d?"価格 "+stamp(d.updatedAt)+" JST"+(d.fx?" ・為替 "+d.fx.date:" ・為替未確認"):"価格基準日時：未確認");
+ put("time",d?"価格 "+stamp(d.updatedAt)+" JST"+(d.fx?" ・為替 "+d.fx.date+"（1 USD＝"+d.fx.usdJpy.toLocaleString("ja-JP",{maximumFractionDigits:6})+"円）":" ・為替未確認"):"価格基準日時：未確認");
  put("status",d?(failed?"更新失敗・有効な保存値":d.state==="saved"?"保存参考価格":"参考価格")+(d.perGram?"":"・円換算不可"):failed?"価格取得不可":"有効な保存値なし");
  return !!d?.perGram;
 }
