@@ -1,6 +1,6 @@
-// V53.9.6 — launch withheld until real browser/provider checks pass.
-// Enable in a reviewed commit, not by changing the global Korean release switch.
-export const JP_PUBLIC=false;
+// V54.0: only production live mode publishes the reviewed Japanese routes.
+// The ETF guides cover separate domestic markets and are not equivalents.
+export const JP_PUBLIC=true;
 export const JP_QA_SLUGS=Object.freeze(["gold-price","platinum-price","palladium-price","metal-comparison","metal-calculator","metal-investment"]);
 const pairs=new Set(JP_QA_SLUGS.filter(s=>s!=="metal-investment"));
 export function jpPublic(mode){return JP_PUBLIC&&mode==="live"}

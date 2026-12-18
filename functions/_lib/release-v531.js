@@ -8,7 +8,7 @@ import {JP_METALS,applyJpQuote} from "./jp-metals-v539.js";
 import {applyJpCalculator} from "./jp-calculator-v5393.js";
 import {isJpHome,isLegacyJp,applyJpNavigation,applyJpOverview} from "./jp-shell-v5395.js";
 import {jpPublic,jpSitemapEntries,applyJpSeo,applyKoAlternates} from "./jp-publication-v5396.js";
-const RELEASE="V53.9.9";
+const RELEASE="V54.0";
 const jpSymbol=p=>/^\/ja\/[^/]+$/.test(p)&&Object.hasOwn(JP_METALS,p.slice(4))?JP_METALS[p.slice(4)]:null;
 const jpComparison=p=>p==="/ja/metal-comparison";
 const jpCalculator=p=>p==="/ja/metal-calculator";
@@ -31,8 +31,8 @@ export async function releaseRequest(c,legacy){
  if(blockedPrivatePath(url.pathname))return blocked();
  if(p==="/release-info.json"){
   if(!["GET","HEAD"].includes(c.request.method))return blocked();
-  const enabled=mode==="live"||mode==="preview";
-  return new Response(c.request.method==="HEAD"?null:JSON.stringify({version:RELEASE,mode,homeOverview:enabled,comparison:enabled,calculator:enabled,investment:enabled,japanMetals:"qa-noindex",japanComparison:"qa-noindex",japanCalculator:"qa-noindex",japanInvestment:"qa-noindex",japanHome:"qa-tools-linked",japanPublication:publicJp?"index-enabled":"held-qa",japanAds:"disabled",japanFx:"shared-d1-with-legacy-fallback"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Silver-Release":RELEASE}});
+  const enabled=mode==="live"||mode==="preview",jpStatus=publicJp?"index-enabled":mode==="off"?"disabled":"qa-noindex";
+  return new Response(c.request.method==="HEAD"?null:JSON.stringify({version:RELEASE,mode,homeOverview:enabled,comparison:enabled,calculator:enabled,investment:enabled,japanMetals:jpStatus,japanComparison:jpStatus,japanCalculator:jpStatus,japanInvestment:jpStatus,japanHome:publicJp?"tools-linked":"qa-tools-linked",japanPublication:publicJp?"index-enabled":"held-qa",japanAds:"disabled",japanFx:"shared-d1-with-legacy-fallback"}),{headers:{"Content-Type":"application/json; charset=utf-8","Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow","X-Silver-Release":RELEASE}});
  }
  if((asset||api||jpSymbol(p)||jpComparison(p)||jpCalculator(p)||jpInvestment(p))&&mode==="off")return blocked();
  if(p==="/copper-price"&&!copperAllowed(c))return blocked();
