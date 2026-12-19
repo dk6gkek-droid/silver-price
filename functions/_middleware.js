@@ -1,6 +1,6 @@
 // V48: cache-only initial HTML; no extra upstream price requests.
 const DAY=86400000;
-const paths=new Map([["/","home"],["/index.html","home"],["/silver-price-1kg","kg"],["/silver-price-1kg.html","kg"],["/silver-price-1don","don"],["/silver-price-1don.html","don"],["/silver-price-100g","hundred"],["/silver-price-100g.html","hundred"],["/silver-risk","risk"],["/silver-risk.html","risk"],["/silver-bar-guide","bar"],["/silver-bar-guide.html","bar"],["/silver-vs-gold","compare"],["/silver-vs-gold.html","compare"],["/fed-silver-gold","fed"],["/fed-silver-gold.html","fed"],["/silver-price-1oz","oz"],["/silver-price-1oz.html","oz"],["/silver-price-500g","fivehundred"],["/silver-price-500g.html","fivehundred"]]);
+const paths=new Map([["/silver-calculator","calc"],["/silver-calculator.html","calc"],["/","home"],["/index.html","home"],["/silver-price-1kg","kg"],["/silver-price-1kg.html","kg"],["/silver-price-1don","don"],["/silver-price-1don.html","don"],["/silver-price-100g","hundred"],["/silver-price-100g.html","hundred"],["/silver-risk","risk"],["/silver-risk.html","risk"],["/silver-bar-guide","bar"],["/silver-bar-guide.html","bar"],["/silver-vs-gold","compare"],["/silver-vs-gold.html","compare"],["/fed-silver-gold","fed"],["/fed-silver-gold.html","fed"],["/silver-price-1oz","oz"],["/silver-price-1oz.html","oz"],["/silver-price-500g","fivehundred"],["/silver-price-500g.html","fivehundred"]]);
 const positive=n=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 const won=n=>Math.round(n).toLocaleString("ko-KR")+"원";
@@ -19,9 +19,13 @@ function build(kind,current,premium,longterm,history){
  const values={},html={},styles={};const set=(id,value)=>{values[id]=String(value)};
  const addNote=[];
  if(validPremium(premium)&&premium.mode==="estimate"&&validCurrent(current)){const basis=current.xagUsd*current.usdKrw/31.1034768*1000;premium={...premium,theoretical1kg:basis,customerBuy:basis*1.309,customerSell:basis*.93,premiumPct:30.9,roundTripGapPct:(1-.93/1.309)*100,quoteAt:current.updatedAt,date:new Date(timestamp(current.updatedAt)+9*3600000).toISOString().slice(0,10),fxDate:current.fxDate}}
- if(validCurrent(current)&&["home","kg","don","hundred","bar","oz","fivehundred"].includes(kind)){
+ if(validCurrent(current)&&["home","kg","don","hundred","bar","oz","fivehundred","calc"].includes(kind)){
   const g=current.xagUsd*current.usdKrw/31.1034768;
   if(kind==="home"){for(const [id,m] of [["priceDonHero",3.75],["price100g",100],["price500g",500],["price1kg",1000]])set(id,won(g*m));set("xagPrice",usd(current.xagUsd));set("usdKrw",won(current.usdKrw));set("updatedAt",stamp(current.updatedAt));set("apiStatus","최근 저장 시세");set("fxDate",current.fxDate||"기준일 미제공");set("calcValue",won(g*3.75));}
+  else if(kind==="calc"){
+   set("v",won(g*3.75));
+   set("s","최근 저장 시세 · "+stamp(current.updatedAt)+" · 환율 기준일 "+(current.fxDate||"미제공"));
+  }
   else if(kind==="kg"){set("p",won(g*1000));set("i1",won(g*1000))}
   else if(kind==="don")set("p",won(g*3.75));
   else if(kind==="hundred"){for(const [id,m] of [["p100",100],["p100b",100],["p1don",3.75],["p500",500],["p1000",1000]])set(id,won(g*m))}
@@ -61,10 +65,14 @@ async function legacyRequest(context){
  const kind=paths.get(url.pathname);
  if(!kind||!response.ok||!response.headers.get("content-type")?.includes("text/html"))return response;
  try{
-  const [current,premium,longterm,history]=await Promise.all([["home","kg","don","hundred","bar","oz","fivehundred"].includes(kind)?read("v49-trust-html-current"):null,["home","kg","bar"].includes(kind)?read("v49-trust-html-premium"):null,["home","risk","compare","fed"].includes(kind)?read("longterm-final-v36"):null,kind==="home"?read("raw-XAG-8500-v36"):null]);
+  const [current,premium,longterm,history]=await Promise.all([["home","kg","don","hundred","bar","oz","fivehundred","calc"].includes(kind)?read("v49-trust-html-current"):null,["home","kg","bar"].includes(kind)?read("v49-trust-html-premium"):null,["home","risk","compare","fed"].includes(kind)?read("longterm-final-v36"):null,kind==="home"?read("raw-XAG-8500-v36"):null]);
   const data=build(kind,current,premium,longterm,history);
   if(!Object.keys(data.values).length&&!Object.keys(data.html).length)return response;
   const rewriter=new HTMLRewriter();
+  if(kind==="calc"&&data.values.v){
+   const rate=current.xagUsd*current.usdKrw/31.1034768;
+   rewriter.on("#v",{element(e){e.setAttribute("data-rate",String(rate))}});
+  }
   for(const [id,value] of Object.entries(data.values))rewriter.on("#"+id,{element(e){e.setInnerContent(value)}});
   for(const [id,value] of Object.entries(data.styles))rewriter.on("#"+id,{element(e){e.setAttribute("style",value)}});
   for(const [id,value] of Object.entries(data.html))rewriter.on("#"+id,{element(e){e.setInnerContent(value,{html:true})}});
