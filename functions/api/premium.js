@@ -1,3 +1,4 @@
+import {readPremium,saveSnapshot,validPremium} from "../_lib/silver-snapshot-v547.js";
 import { onRequestGet as currentQuote } from "./current.js";
 const DAY=86400, HOUR=3600;
 const KB_URL="https://obank.kbstar.com/quics?page=C039209";
@@ -44,11 +45,18 @@ async function calculatedFallback(context){
  return makeData("estimate",basis,basis*1.19*1.1,basis*.93,d.xagUsd,d.usdKrw,{date,time:null,quoteAt:d.updatedAt,fxDate:d.fxDate||null,salesMarginPct:19,purchaseVatPct:10,repurchaseMarginPct:7,termsValidThrough:"2027-06-20"});
 }
 export async function onRequestGet(context){
+ const saved=await readPremium(context,Date.now(),true);
+ if(saved&&Date.now()-Date.parse(saved.fetchedAt)<(saved.mode==="actual"?DAY:HOUR)*1000)return Response.json({...saved,snapshotStatus:"cached"},{headers:{"Cache-Control":"public,max-age="+Math.max(1,Math.min(HOUR,(saved.mode==="actual"?DAY:HOUR)-Math.ceil((Date.now()-Date.parse(saved.fetchedAt))/1000)))}});
  try{
   let data=null;const controller=new AbortController(),timer=setTimeout(()=>controller.abort(),12000);
   try{const r=await fetch(KB_URL,{headers:{"Accept":"text/html,application/xhtml+xml","User-Agent":"Mozilla/5.0 (compatible; SilverToday/1.0; +https://silver-today.com/)"},signal:controller.signal,cf:{cacheTtl:DAY,cacheEverything:true}});if(r.ok)data=parseKb(await r.text())}catch{}finally{clearTimeout(timer)}
+  if(!data&&saved?.mode==="actual"&&validPremium(saved))return Response.json({...saved,snapshotStatus:"saved"},{headers:{"Cache-Control":"no-store"}});
   if(!data)data=await calculatedFallback(context);
   const ttl=data.mode==="actual"?DAY:HOUR;
-  return Response.json({...data,fetchedAt:new Date().toISOString(),cachePolicy:data.mode==="actual"?"24 hours":"1 hour"},{headers:{"Cache-Control":"public, max-age="+ttl+", s-maxage="+ttl}});
- }catch{return Response.json({error:"premium_endpoint_failed"},{status:502,headers:{"Cache-Control":"no-store"}})}
+  const snapshot={...data,fetchedAt:new Date().toISOString(),cachePolicy:data.mode==="actual"?"24 hours":"1 hour"};
+  if(!validPremium(snapshot))throw Error("invalid premium");
+  if(saved?.mode===snapshot.mode&&Date.parse(snapshot.quoteAt)<Date.parse(saved.quoteAt))return Response.json({...saved,snapshotStatus:"saved"},{headers:{"Cache-Control":"no-store"}});
+  await saveSnapshot(context,"premium-"+snapshot.mode,snapshot);
+  return Response.json({...snapshot,snapshotStatus:"fresh"},{headers:{"Cache-Control":"public, max-age="+ttl+", s-maxage="+ttl}});
+ }catch{if(validPremium(saved))return Response.json({...saved,snapshotStatus:"saved"},{headers:{"Cache-Control":"no-store"}});return Response.json({error:"premium_endpoint_failed"},{status:502,headers:{"Cache-Control":"no-store"}})}
 }

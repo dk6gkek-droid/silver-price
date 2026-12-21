@@ -1,10 +1,10 @@
+import {readSnapshot,saveSnapshot,validCurrent} from "../_lib/silver-snapshot-v547.js";
 const ONE_HOUR = 60 * 60;
-const ONE_DAY = 24 * 60 * 60;
 
 function jsonHeaders(ttl) {
   return {
     "Content-Type": "application/json; charset=utf-8",
-    "Cache-Control": `public, max-age=${ttl}, s-maxage=${ttl}, stale-while-revalidate=${ONE_DAY}, stale-if-error=${7 * ONE_DAY}`
+    "Cache-Control": `public, max-age=${ttl}, s-maxage=${ttl}`
   };
 }
 
@@ -25,7 +25,7 @@ export async function fetchWithTimeout(url, options = {}, ms = 15000) {
   }
 }
 
-export async function onRequestGet(context) {
+async function fetchCurrent(context) {
   const { env } = context;
 
   if (!env.GOLD_API_KEY) {
@@ -85,11 +85,9 @@ export async function onRequestGet(context) {
     }
 
     const xagUsd = Number(silver.price ?? silver.ask ?? silver.bid ?? silver.value);
-    const usdKrw = Number(
-      fx.rate ??
-      fx.rates?.KRW ??
-      (Array.isArray(fx) ? fx.find(x => x.quote === "KRW")?.rate : undefined)
-    );
+    const fxRow=Array.isArray(fx)?fx.find(x=>x?.base==="USD"&&x?.quote==="KRW"):fx;
+    const usdKrw=Number(fxRow?.rate??fxRow?.rates?.KRW);
+    if(fxRow?.base!=="USD"||(fxRow?.quote!=="KRW"&&!fxRow?.rates?.KRW)||(silver.symbol!=null&&silver.symbol!=="XAG")||(silver.currency!=null&&silver.currency!=="USD"))return Response.json({error:"source_identity_invalid"},{status:502,headers:{"Cache-Control":"no-store"}});
 
     if (!Number.isFinite(xagUsd) || xagUsd <= 0) {
       return Response.json({ error: "silver_price_missing" }, { status: 502, headers: { "Cache-Control": "no-store" } });
@@ -103,7 +101,7 @@ export async function onRequestGet(context) {
       usdKrw,
       updatedAt: normalizeQuoteTime(silver.updatedAt ?? silver.timestamp),
       fetchedAt: new Date().toISOString(),
-      fxDate: /^\d{4}-\d{2}-\d{2}$/.test(String(fx.date??(Array.isArray(fx)?fx.find(x=>x.quote==="KRW")?.date:"")))?String(fx.date??fx.find(x=>x.quote==="KRW").date):null,
+      fxDate: typeof fxRow?.date==="string"?fxRow.date:null,
       source: { silver: "Gold API", fx: "Frankfurter" },
       cachePolicy: "1 hour"
     }), { headers: jsonHeaders(ONE_HOUR) });
@@ -116,3 +114,24 @@ export async function onRequestGet(context) {
     );
   }
 }
+
+// Use the shared snapshot as a durable fallback, without refreshing its original timestamps.
+export async function onRequestGet(context) {
+  const saved=await readSnapshot(context,"current",Date.now(),true);
+  if(saved&&Date.now()-Date.parse(saved.fetchedAt)<ONE_HOUR*1000)
+    return Response.json({...saved,snapshotStatus:"cached"},{headers:jsonHeaders(Math.max(1,ONE_HOUR-Math.ceil((Date.now()-Date.parse(saved.fetchedAt))/1000)))});
+  const r=await fetchCurrent(context);
+  if(r.ok){
+    try{
+      const d=await r.json();
+      if(validCurrent(d)){
+        // Never let an older upstream observation replace a more recent saved quote.
+        if(saved&&Date.parse(d.updatedAt)<Date.parse(saved.updatedAt))return savedResponse(saved);
+        await saveSnapshot(context,"current",d);
+        return Response.json({...d,snapshotStatus:"fresh"},{headers:jsonHeaders(ONE_HOUR)});
+      }
+    }catch{}
+  }
+  return validCurrent(saved)?savedResponse(saved):Response.json({error:"current_quote_unavailable"},{status:502,headers:{"Cache-Control":"no-store"}});
+}
+function savedResponse(d){return Response.json({...d,snapshotStatus:"saved"},{headers:{"Cache-Control":"no-store","Content-Type":"application/json; charset=utf-8"}})}
