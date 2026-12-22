@@ -1,235 +1,84 @@
-const DAY = 86400;
-const RAW_TTL = 30 * DAY;
-const RETRY_LOCK_TTL = 60 * 60;
-const RAW_DAYS = 8500;
-
-function cacheReq(path) {
-  return new Request(`https://silver-today.com/__edgecache/${path}`, { method: "GET" });
+// V54.7: keep legacy history API / Japan cache untouched. Publish only validated common-date data.
+import {DAY} from "../_lib/multi-asset-v526.js";
+import {requestedDates,normalizeHistory,buildAnalysis,validAnalysis,cycleCount} from "../_lib/longterm-quality-v547.js";
+import {readSnapshot,saveSnapshot} from "../_lib/silver-snapshot-v547.js";
+const RAW_TTL=30*DAY,RETRY=5*60*1000;
+const rawKey=(c,k)=>new Request(new URL("/__edgecache/"+k,c.request.url));
+async function read(c,k){try{return await (await caches.default.match(rawKey(c,k)))?.json()||null}catch{return null}}
+async function put(c,k,d,ttl){try{await caches.default.put(rawKey(c,k),new Response(JSON.stringify(d),{headers:{"Content-Type":"application/json","Cache-Control":"public,max-age="+Math.floor(ttl/1000)}}))}catch{}}
+const fresh=(d,now,ms)=>typeof d?.fetchedAt==="string"&&Number.isFinite(Date.parse(d.fetchedAt))&&Date.parse(d.fetchedAt)<=now+600000&&now-Date.parse(d.fetchedAt)<=ms;
+function checkedRaw(d,from,to,now,ttl){
+ if(!fresh(d,now,ttl))return null;
+ try{return normalizeHistory(d.rows,from,to)}catch{return null}
 }
-
-function normalizeRows(rows) {
-  if (!Array.isArray(rows)) return [];
-  return rows.map(row => {
-    const date = row.day || row.date || row.timestamp || row.time;
-    const price = Number(row.avg_price ?? row.price ?? row.close ?? row.max_price);
-    return { ...row, __date: String(date || ""), __price: price };
-  }).filter(x => x.__date && Number.isFinite(x.__price))
-    .sort((a,b) => new Date(a.__date) - new Date(b.__date));
+async function provider(symbol,context,from,to){
+ const u=new URL("https://api.gold-api.com/history");
+ for(const [k,v] of Object.entries({symbol,startTimestamp:String(Date.parse(from)/1000),endTimestamp:String(Date.parse(to)/1000+86399),groupBy:"day",aggregation:"avg",orderBy:"asc"}))u.searchParams.set(k,v);
+ const ctrl=new AbortController(),timer=setTimeout(()=>ctrl.abort(),25000);
+ try{
+  const r=await fetch(u.toString(),{headers:{"x-api-key":context.env.GOLD_API_KEY,Accept:"application/json"},signal:ctrl.signal});
+  if(!r.ok)throw Error("history_upstream_"+r.status);
+  return {rows:await r.json(),fetchedAt:new Date().toISOString()};
+ }finally{clearTimeout(timer)}
 }
-
-async function readCache(request) {
-  try {
-    const hit = await caches.default.match(request);
-    if (!hit) return null;
-    return await hit.json();
-  } catch {
-    return null;
+async function getHistory(symbol,c,from,to,now,force=false){
+ const ttl=symbol==="XAG"?DAY:2*DAY,k="raw-"+symbol+"-v547";
+ if(!force){
+  // Existing raw cache is a read-only seed; independently validate it on every use.
+  for(const name of [k,"raw-"+symbol+"-8500-v36"]){
+   const d=await read(c,name),n=checkedRaw(d,from,to,now,ttl);
+   if(n)return {normalized:n,raw:d,needsStore:false};
   }
+ }
+ const raw=await provider(symbol,c,from,to);
+ return {normalized:normalizeHistory(raw.rows,from,to),raw,needsStore:true};
 }
-
-async function writeCache(context, request, value, ttl = RAW_TTL) {
-  const response = new Response(JSON.stringify(value), {
-    headers: {
-      "Content-Type": "application/json; charset=utf-8",
-      "Cache-Control": `public, max-age=${ttl}, s-maxage=${ttl}`
-    }
-  });
-  const p = caches.default.put(request, response);
-  if (context?.waitUntil) context.waitUntil(p);
-  else await p;
-}
-
-async function lockRefresh(context, symbol) {
-  const req = cacheReq(`lock-${symbol}-v36`);
-  const existing = await caches.default.match(req);
-  if (existing) return false;
-  await writeCache(context, req, { at: Date.now() }, RETRY_LOCK_TTL);
-  return true;
-}
-
-async function fetchUpstream(symbol, env) {
-  const now = new Date();
-  const end = Math.floor(Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 23, 59, 59) / 1000);
-  const start = end - RAW_DAYS * 86400;
-  const u = new URL("https://api.gold-api.com/history");
-  u.searchParams.set("symbol", symbol);
-  u.searchParams.set("startTimestamp", String(start));
-  u.searchParams.set("endTimestamp", String(end));
-  u.searchParams.set("groupBy", "day");
-  u.searchParams.set("aggregation", "avg");
-  u.searchParams.set("orderBy", "asc");
-
-  const controller = new AbortController();
-  const timer = setTimeout(() => controller.abort(), 25000);
-  try {
-    const res = await fetch(u.toString(), {
-      headers: { "x-api-key": env.GOLD_API_KEY, "Accept": "application/json" },
-      signal: controller.signal
-    });
-    const text = await res.text();
-    if (!res.ok) throw new Error(`${symbol} history ${res.status}: ${text.slice(0,120)}`);
-    const json = JSON.parse(text);
-    const rows = normalizeRows(json);
-    if (rows.length < 20) throw new Error(`${symbol} insufficient history`);
-    return rows;
-  } finally {
-    clearTimeout(timer);
-  }
-}
-
-async function refreshRaw(symbol, env, context, freshnessSeconds) {
-  const req = cacheReq(`raw-${symbol}-${RAW_DAYS}-v36`);
-  const allowed = await lockRefresh(context, symbol);
-  if (!allowed) return null;
-  const rows = await fetchUpstream(symbol, env);
-  const payload = { symbol, fetchedAt: new Date().toISOString(), freshnessSeconds, rows };
-  await writeCache(context, req, payload, RAW_TTL);
-  return payload;
-}
-
-async function getRaw(symbol, env, context, freshnessSeconds) {
-  const req = cacheReq(`raw-${symbol}-${RAW_DAYS}-v36`);
-  const cached = await readCache(req);
-
-  if (cached?.rows?.length) {
-    const age = Math.max(0, (Date.now() - new Date(cached.fetchedAt).getTime()) / 1000);
-    const result = { ...cached, cacheState: age <= freshnessSeconds ? "fresh" : "stale", ageSeconds: Math.round(age) };
-
-    if (age > freshnessSeconds && context?.waitUntil) {
-      context.waitUntil(
-        refreshRaw(symbol, env, context, freshnessSeconds).catch(() => null)
-      );
-    }
-    return result;
-  }
-
-  return await refreshRaw(symbol, env, context, freshnessSeconds);
-}
-
-const DAY_MS = 86400000;
-
-function pts(raw) {
-  return raw.rows.map(r => ({ date:r.__date, price:r.__price }));
-}
-function nearest(points, target, direction="any") {
-  const t=new Date(target).getTime(); let best=null,diff=Infinity;
-  for(const p of points){
-    const pt=new Date(p.date).getTime();
-    if(!Number.isFinite(pt))continue;
-    if(direction==="after"&&pt<t)continue;
-    if(direction==="before"&&pt>t)continue;
-    const d=Math.abs(pt-t); if(d<diff){best=p;diff=d}
-  }
-  return best;
-}
-function cutoffPoints(points,years){
-  const cutoff=Date.now()-years*365.25*DAY_MS;
-  return points.filter(p=>new Date(p.date).getTime()>=cutoff);
-}
-function totalReturn(points,years){
-  const a=cutoffPoints(points,years); if(a.length<2)return null;
-  return ((a.at(-1).price/a[0].price)-1)*100;
-}
-function maxDrawdown(points,years){
-  const a=cutoffPoints(points,years); if(a.length<2)return null;
-  let peak=a[0],worst={drawdown:0,peak:a[0],trough:a[0]};
-  for(const p of a){if(p.price>peak.price)peak=p;const dd=((p.price/peak.price)-1)*100;if(dd<worst.drawdown)worst={drawdown:dd,peak,trough:p}}
-  return {value:worst.drawdown,peakDate:worst.peak.date,peakPrice:worst.peak.price,troughDate:worst.trough.date,troughPrice:worst.trough.price};
-}
-function monthly(points){
-  const map=new Map();
-  for(const p of points){
-    const d=new Date(p.date); if(Number.isNaN(d.getTime()))continue;
-    const k=`${d.getUTCFullYear()}-${String(d.getUTCMonth()+1).padStart(2,"0")}`; map.set(k,p);
-  }
-  return [...map.values()];
-}
-function normalizedRange(points,start,end){
-  const s=nearest(points,start,"after"),e=nearest(points,end,"before");
-  if(!s||!e||new Date(s.date)>new Date(e.date))return null;
-  const sub=points.filter(p=>new Date(p.date)>=new Date(s.date)&&new Date(p.date)<=new Date(e.date));
-  const base=s.price;
-  return {start:s,end:e,change:((e.price/s.price)-1)*100,series:monthly(sub).map(p=>({date:p.date,index:(p.price/base)*100}))};
-}
-
-async function readFinalCache() {
-  return await readCache(cacheReq("longterm-final-v36"));
-}
-async function writeFinalCache(context, value) {
-  await writeCache(context, cacheReq("longterm-final-v36"), value, 14 * DAY);
-}
-
-async function buildLongterm(env, context) {
-  const [silverRaw,goldRaw] = await Promise.all([
-    getRaw("XAG", env, context, DAY),
-    getRaw("XAU", env, context, 2*DAY)
-  ]);
-  if(!silverRaw?.rows?.length || !goldRaw?.rows?.length) throw new Error("raw history unavailable");
-
-  const silver=pts(silverRaw),gold=pts(goldRaw);
-  const metrics={};
-  for(const y of [5,10,20]){
-    metrics[y]={silverReturn:totalReturn(silver,y),goldReturn:totalReturn(gold,y),silverMdd:maxDrawdown(silver,y),goldMdd:maxDrawdown(gold,y)};
-  }
-  const cycles=[
-    {id:"2004-2006",label:"2004~2006",start:"2004-06-30",end:"2006-06-29"},
-    {id:"2015-2018",label:"2015~2018",start:"2015-12-17",end:"2018-12-20"},
-    {id:"2022-2023",label:"2022~2023",start:"2022-03-17",end:"2023-07-27"}
-  ].map(c=>({...c,silver:normalizedRange(silver,c.start,c.end),gold:normalizedRange(gold,c.start,c.end)}));
-
-  const start20=Date.now()-20*365.25*DAY_MS;
-  const silver20=monthly(silver.filter(p=>new Date(p.date).getTime()>=start20));
-  const gold20=monthly(gold.filter(p=>new Date(p.date).getTime()>=start20));
-  const sb=silver20[0]?.price,gb=gold20[0]?.price;
-  const gm=new Map(gold20.map(p=>[p.date.slice(0,7),p]));
-  const comparison=silver20.map(s=>{
-    const g=gm.get(s.date.slice(0,7));
-    return (!g||!sb||!gb)?null:{date:s.date,silverIndex:(s.price/sb)*100,goldIndex:(g.price/gb)*100};
-  }).filter(Boolean);
-
-  return {
-    generatedAt:new Date().toISOString(),
-    basis:"Gold API daily average XAG/USD and XAU/USD",
-    cachePolicy:"raw XAG 24h / XAU 48h, stale up to 30d",
-    dataStatus:{
-      silver:silverRaw.cacheState||"miss",
-      gold:goldRaw.cacheState||"miss",
-      silverAgeSeconds:silverRaw.ageSeconds??0,
-      goldAgeSeconds:goldRaw.ageSeconds??0
-    },
-    metrics,comparison,cycles
-  };
-}
-
-export async function onRequestGet(context) {
-  const { env }=context;
-  if(!env.GOLD_API_KEY) return Response.json({error:"GOLD_API_KEY is not configured"},{status:503,headers:{"Cache-Control":"no-store"}});
-
-  const finalCached = await readFinalCache();
-  if(finalCached?.generatedAt){
-    const age=(Date.now()-new Date(finalCached.generatedAt).getTime())/1000;
-    if(age<=2*DAY){
-      return Response.json({...finalCached,finalCache:"fresh"},{
-        headers:{"Cache-Control":"public, max-age=3600, s-maxage=3600, stale-while-revalidate=172800, stale-if-error=1209600"}
-      });
-    }
-    if(context?.waitUntil){
-      context.waitUntil(buildLongterm(env,context).then(v=>writeFinalCache(context,v)).catch(()=>null));
-    }
-    return Response.json({...finalCached,finalCache:"stale"},{
-      headers:{"Cache-Control":"public, max-age=3600, s-maxage=3600, stale-while-revalidate=172800, stale-if-error=1209600"}
-    });
-  }
-
+// Distributed cooldown for API refresh only, never touched while rendering HTML.
+// When D1 is missing/unavailable, the host-scoped edge cooldown is best effort.
+async function claim(c,now){
+ if(new URL(c.request.url).hostname==="silver-today.com"&&c.env?.COPPER_DB){
   try{
-    const built=await buildLongterm(env,context);
-    await writeFinalCache(context,built);
-    return Response.json({...built,finalCache:"miss"},{
-      headers:{"Cache-Control":"public, max-age=3600, s-maxage=3600, stale-while-revalidate=172800, stale-if-error=1209600"}
-    });
-  }catch(err){
-    return Response.json({error:"longterm_analysis_failed",detail:String(err?.message||err)},{
-      status:502,headers:{"Cache-Control":"no-store"}
-    });
+   const db=c.env.COPPER_DB,conn=typeof db.withSession==="function"?db.withSession("first-primary"):db;
+   const sql="INSERT INTO silver_refresh_v547(resource,until_at) VALUES('longterm',?1) ON CONFLICT(resource) DO UPDATE SET until_at=excluded.until_at WHERE silver_refresh_v547.until_at<=?2 RETURNING resource";
+   const run=()=>conn.prepare(sql).bind(now+RETRY,now).first();
+   let r;try{r=await run()}catch{await conn.prepare("CREATE TABLE IF NOT EXISTS silver_refresh_v547 (resource TEXT PRIMARY KEY CHECK(resource='longterm'), until_at INTEGER NOT NULL)").run();r=await run()}
+   return !!r;
+  }catch{}
+ }
+ const k="longterm-refresh-v547";if(await read(c,k))return false;
+ await put(c,k,{at:now},RETRY);return true;
+}
+async function refresh(c,now,previous){
+ const {from,to}=requestedDates(now);
+ let [silver,gold]=await Promise.all([getHistory("XAG",c,from,to,now),getHistory("XAU",c,from,to,now)]);
+ let result;
+ try{result=buildAnalysis(silver.normalized,gold.normalized,now)}catch(e){
+  // Re-fetch at most once per symbol, and only if the incomplete input came from an old cache.
+  if(silver.needsStore&&gold.needsStore)throw e;
+  [silver,gold]=await Promise.all([silver.needsStore?silver:getHistory("XAG",c,from,to,now,true),gold.needsStore?gold:getHistory("XAU",c,from,to,now,true)]);
+  result=buildAnalysis(silver.normalized,gold.normalized,now);
+ }
+ if(previous&&(cycleCount(result)<cycleCount(previous)||result.metrics[20].period.actualTo<previous.metrics[20].period.actualTo))throw Error("history_regression");
+ // Only publish raw cache once the full 5/10/20-year calculation passes.
+ await Promise.all([silver.needsStore?put(c,"raw-XAG-v547",silver.raw,RAW_TTL):null,gold.needsStore?put(c,"raw-XAU-v547",gold.raw,RAW_TTL):null,saveSnapshot(c,"longterm",result,now)]);
+ return result;
+}
+const response=(d,status)=>Response.json({...d,finalCache:status},{headers:{"Cache-Control":"public, max-age=3600, s-maxage=3600","X-Robots-Tag":"noindex, nofollow"}});
+const unavailable=()=>Response.json({error:"longterm_analysis_unavailable"},{status:502,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"}});
+export async function onRequestGet(c){
+ const now=Date.now(),saved=await readSnapshot(c,"longterm",now,true);
+ if(saved&&now-Date.parse(saved.generatedAt)<=2*DAY)return response(saved,"fresh");
+ if(!c.env?.GOLD_API_KEY)return saved?response(saved,"stale"):unavailable();
+ if(saved){
+  const update=(async()=>{if(await claim(c,now))await refresh(c,now,saved)})().catch(()=>null);
+  if(c.waitUntil)c.waitUntil(update);else await update;
+  return response(saved,"stale");
+ }
+ try{
+  if(!await claim(c,now)){
+   const latest=await readSnapshot(c,"longterm",now);
+   return validAnalysis(latest,now)?response(latest,"fresh"):unavailable();
   }
+  return response(await refresh(c,now,null),"miss");
+ }catch{return unavailable()}
 }

@@ -1,4 +1,4 @@
-const API={current:"/api/current?v=494",history:"/api/history",longterm:"/api/longterm",premium:"/api/premium?v=494"};
+const API={current:"/api/current?v=547",history:"/api/history",longterm:"/api/longterm?v=547",premium:"/api/premium?v=547"};
 const state={xag:null,fx:null,quote:null,hist:[],longterm:null}; const OZ=31.1034768;
 const $=id=>document.getElementById(id); const won=n=>Number.isFinite(n)?Math.round(n).toLocaleString("ko-KR")+"원":"—";
 const pct=n=>Number.isFinite(n)?`${n>=0?"+":""}${n.toFixed(2)}%`:"—";
@@ -14,8 +14,9 @@ function render(){const g=pg(); if(Number.isFinite(g)){ $("priceDonHero").textCo
 function saveLocal(k,v){try{localStorage.setItem(k,JSON.stringify({t:Date.now(),v}))}catch(e){}}
 function readLocal(k,maxAge){try{const x=JSON.parse(localStorage.getItem(k)||"null");return x&&Date.now()-x.t<=maxAge?x.v:null}catch(e){return null}}
 async function get(u){const r=await fetch(u,{cache:"no-store"});if(!r.ok)throw new Error(r.status);return r.json()}
-async function getStable(u,key,maxAge,validate=()=>true){try{const d=await get(u);if(!validate(d))throw Error("invalid data");saveLocal(key,d);return {d,stale:false}}catch(e){const d=readLocal(key,maxAge);if(d&&validate(d))return {d,stale:true};throw e}}
+async function getStable(u,key,maxAge,validate=()=>true){try{const d=await get(u);if(!validate(d))throw Error("invalid data");saveLocal(key,d);return {d,stale:d?.snapshotStatus==="saved"||d?.finalCache==="stale"}}catch(e){const d=readLocal(key,maxAge);if(d&&validate(d))return {d,stale:true};throw e}}
 async function load(){
+ const initial=window.STUnitPending;if(STQuote.current(initial)){state.xag=initial.xagUsd;state.fx=initial.usdKrw;state.quote=initial;render()}
  try{
    const {d,stale}=await getStable(API.current,"st_current_v494",6*60*60*1000,STQuote.current);
    if(!STQuote.current(d))throw Error("invalid or outdated price");state.xag=d.xagUsd;state.fx=d.usdKrw;state.quote=d;
@@ -29,8 +30,8 @@ async function load(){
    state.hist=normalize(d);render();if($("historyStatus")&&state.hist.length)$("historyStatus").textContent=(stale?"최근 저장 일별 자료":"일별 자료")+" · 마지막 관측일 "+String(state.hist.at(-1).date).slice(0,10)
  }catch(e){}
  try{
-   const {d,stale}=await getStable(API.longterm,"st_longterm_v36",30*24*60*60*1000);
-   state.longterm=d;renderLongterm();if($("longtermStatus"))$("longtermStatus").textContent=(stale?"최근 저장 분석":"장기 분석")+" · 계산 기준 "+STQuote.stamp(d.generatedAt)
+   const {d,stale}=await getStable(API.longterm,"st_longterm_v547",14*24*60*60*1000,STLongterm.valid);
+   state.longterm=d;renderLongterm();if($("longtermStatus"))$("longtermStatus").textContent=STLongterm.status(d,stale)
  }catch(e){
    document.querySelectorAll('[id^="mdd"]').forEach(x=>{if(!x.id.includes("date")&&!/%/.test(x.textContent))x.textContent="자료 확인 필요"});
    if(!/%/.test($("fedSummary").textContent))$("fedSummary").textContent="장기 데이터 연결을 확인하면 자동 계산됩니다."
@@ -44,7 +45,7 @@ async function loadPremium(){
   const set=(id,v)=>{if($(id))$(id).textContent=v};
   set("premiumIntl",won(d.theoretical1kg));set("premiumKbBuy",won(d.customerBuy));set("premiumPct",pct(d.premiumPct));
   set("premiumKbLabel",l.buy);set("premiumBasisLabel",l.basis);set("costBasisLabel",l.cost);
-  set("premiumHeroLabel",l.hero);set("premiumHeroRule",l.rule);set("premiumHeroStatus",l.actual?"고시 기준":"예상 계산값");set("premiumSource",l.source);
+  set("premiumHeroLabel",l.hero);set("premiumHeroRule",l.rule);set("premiumHeroStatus",d.snapshotStatus==="saved"?"최근 저장값":l.actual?"고시 기준":"예상 계산값");set("premiumSource",l.source);
  }catch(e){
   const cached=/\d/.test($("premiumKbBuy")?.textContent||"");
   if(!cached){$("premiumKbBuy").textContent="가격 확인 불가";$("premiumHeroStatus").textContent="은행 가격 확인 불가";}
@@ -57,7 +58,7 @@ if($("amount"))$("amount").addEventListener("input",calc);if($("unit"))$("unit")
 function renderMdd(y){const m=state.longterm?.metrics?.[y]?.silverMdd;const el=$("mdd"+y),de=$("mdd"+y+"date");if(!m){el.textContent="—";return}el.textContent=pct(m.value);el.className="down";de.textContent=`${String(m.peakDate).slice(0,10)} → ${String(m.troughDate).slice(0,10)}`}
 function drawLines(canvas, series, keys){const ctx=canvas.getContext("2d"),dpr=devicePixelRatio||1,w=canvas.clientWidth||900,h=300;canvas.width=w*dpr;canvas.height=h*dpr;ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,w,h);if(!series?.length)return;const vals=series.flatMap(x=>keys.map(k=>Number(x[k])).filter(Number.isFinite));if(!vals.length)return;let min=Math.min(...vals),max=Math.max(...vals),span=max-min||1;min-=span*.08;max+=span*.08;span=max-min;const L=42,R=12,T=15,B=25;ctx.strokeStyle="#e5e9ef";ctx.fillStyle="#7b8491";ctx.font='11px sans-serif';for(let i=0;i<4;i++){let yy=T+(h-T-B)*i/3,v=max-span*i/3;ctx.beginPath();ctx.moveTo(L,yy);ctx.lineTo(w-R,yy);ctx.stroke();ctx.fillText(v.toFixed(0),4,yy+4)}const xx=i=>L+i*(w-L-R)/Math.max(1,series.length-1),yy=v=>h-B-(v-min)/span*(h-T-B);const colors=["#596574","#b28b2e"];keys.forEach((k,ki)=>{ctx.beginPath();series.forEach((p,i)=>{const v=Number(p[k]);if(!Number.isFinite(v))return;i?ctx.lineTo(xx(i),yy(v)):ctx.moveTo(xx(i),yy(v))});ctx.strokeStyle=colors[ki];ctx.lineWidth=2.4;ctx.stroke()})}
 function renderCompare(y){const m=state.longterm?.metrics?.[y];if(!m)return;$("silverReturn").textContent=pct(m.silverReturn);$("silverReturn").className=cls(m.silverReturn);$("goldReturn").textContent=pct(m.goldReturn);$("goldReturn").className=cls(m.goldReturn);$("riskCompare").textContent=`은 MDD ${pct(m.silverMdd?.value)} · 금 MDD ${pct(m.goldMdd?.value)}`;
- let comp=state.longterm.comparison||[];if(y<20){const cut=Date.now()-y*365.25*86400000;comp=comp.filter(p=>new Date(p.date).getTime()>=cut);if(comp.length){const s0=comp[0].silverIndex,g0=comp[0].goldIndex;comp=comp.map(p=>({...p,silverIndex:p.silverIndex/s0*100,goldIndex:p.goldIndex/g0*100}))}}drawLines($("compareChart"),comp,["silverIndex","goldIndex"])}
+ const comp=state.longterm.seriesByYears[y]||[];drawLines($("compareChart"),comp,["silverIndex","goldIndex"]);if($("comparePeriod"))$("comparePeriod").textContent="공통 관측 기간 "+m.period.actualFrom+" ~ "+m.period.actualTo+" · "+m.period.observations.toLocaleString("ko-KR")+"일"}
 function renderFed(id){const c=state.longterm?.cycles?.find(x=>x.id===id);if(!c||!c.silver||!c.gold){$("fedSummary").textContent="해당 구간 데이터가 충분하지 않습니다.";return}$("fedSummary").innerHTML=`${c.label}: 은 <b class="${cls(c.silver.change)}">${pct(c.silver.change)}</b> · 금 <b class="${cls(c.gold.change)}">${pct(c.gold.change)}</b>`;
  const gm=new Map(c.gold.series.map(x=>[String(x.date).slice(0,7),x.index]));const joined=c.silver.series.map(x=>({date:x.date,silverIndex:x.index,goldIndex:gm.get(String(x.date).slice(0,7))})).filter(x=>Number.isFinite(x.goldIndex));drawLines($("fedChart"),joined,["silverIndex","goldIndex"])}
 function renderLongterm(){[5,10,20].forEach(renderMdd);renderCompare(20);renderFed("2022-2023")}

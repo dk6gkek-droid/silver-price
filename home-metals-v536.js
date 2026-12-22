@@ -7,7 +7,7 @@ const fxDate=(s,now)=>typeof s==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(s)&&Number
 function validated(d,s,now=Date.now()){
  if(s==="XAG"&&d?.version!=="v526"){if(!pos(d?.xagUsd)||!time(d.updatedAt,now,4*DAY)||!time(d.fetchedAt,now,2*DAY))throw Error("invalid silver");
   const fx=pos(d.usdKrw)&&fxDate(d.fxDate,now)?{usdKrw:d.usdKrw,date:d.fxDate}:null;
-  d={version:"v526",symbol:s,priceUsd:d.xagUsd,updatedAt:d.updatedAt,fx,krw:fx?{perGram:d.xagUsd*fx.usdKrw/OZ,perDon:d.xagUsd*fx.usdKrw/OZ*3.75}:null,dataStatus:{quoteFetchedAt:d.fetchedAt,quote:"fresh"}};
+  d={version:"v526",symbol:s,priceUsd:d.xagUsd,updatedAt:d.updatedAt,fx,krw:fx?{perGram:d.xagUsd*fx.usdKrw/OZ,perDon:d.xagUsd*fx.usdKrw/OZ*3.75}:null,dataStatus:{quoteFetchedAt:d.fetchedAt,quote:d.snapshotStatus==="saved"?"saved":"fresh"}};
  }
  if(d?.version!=="v526"||d.symbol!==s||!pos(d.priceUsd)||!time(d.updatedAt,now,4*DAY)||!time(d.dataStatus?.quoteFetchedAt,now,2*DAY))throw Error("invalid quote");
  const fx=d.fx&&pos(d.fx.usdKrw)&&fxDate(d.fx.date,now)?d.fx:null;
@@ -42,7 +42,7 @@ button.addEventListener("click",async()=>{
  try{
   const results=await Promise.allSettled(METALS.map(async s=>{
    const card=root.querySelector('[data-hm-symbol="'+s+'"]');
-   try{const r=await fetch(s==="XAG"?"/api/current?v=494":"/api/market-quote-v526?symbol="+s,{signal:controller.signal,headers:{Accept:"application/json"}});if(!r.ok)throw Error("http");const raw=await r.json(),d=validated(raw,s);last[s]=raw;render(card,d);return d.krw!==null}
+   try{const r=await fetch(s==="XAG"?"/api/current?v=547":"/api/market-quote-v526?symbol="+s,{signal:controller.signal,headers:{Accept:"application/json"}});if(!r.ok)throw Error("http");const raw=await r.json(),d=validated(raw,s);last[s]=raw;render(card,d);return d.krw!==null}
    catch{unavailable(card,s);return false}
   }));
   const ok=results.filter(r=>r.status==="fulfilled"&&r.value).length;

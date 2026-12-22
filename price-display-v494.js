@@ -4,18 +4,20 @@ const DAY=86400000, positive=n=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 const time=v=>v==null?NaN:Date.parse(v);
 const recent=(v,days)=>Number.isFinite(time(v))&&time(v)<=Date.now()+600000&&Date.now()-time(v)<=days*DAY;
 const stamp=v=>Number.isFinite(time(v))?new Date(v).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",hour12:false})+" (한국시간)":"기준시각 미제공";
-const current=d=>!!d&&positive(d.xagUsd)&&positive(d.usdKrw)&&recent(d.updatedAt,4)&&recent(d.fetchedAt,2);
+const fxDate=v=>typeof v==="string"&&/^\d{4}-\d{2}-\d{2}$/.test(v)&&Number.isFinite(Date.parse(v))&&new Date(Date.parse(v)).toISOString().slice(0,10)===v&&Date.parse(v)<=Date.now()&&Date.now()-Date.parse(v)<=7*DAY;
+const current=d=>!!d&&positive(d.xagUsd)&&positive(d.usdKrw)&&recent(d.updatedAt,4)&&recent(d.fetchedAt,2)&&fxDate(d.fxDate);
 function premium(d,c){
  if(!d||!["actual","estimate"].includes(d.mode)||![d.theoretical1kg,d.customerBuy,d.customerSell].every(positive)||d.customerSell>=d.customerBuy||!recent(d.quoteAt,4)||!recent(d.fetchedAt,2))throw Error("price unavailable");
  if(d.mode==="estimate"){
-  if(d.termsValidThrough!=="2027-06-20"||new Date(Date.now()+9*3600000).toISOString().slice(0,10)>d.termsValidThrough)throw Error("terms review required");
+  if(!fxDate(d.fxDate)||d.termsValidThrough!=="2027-06-20"||new Date(Date.now()+9*3600000).toISOString().slice(0,10)>d.termsValidThrough)throw Error("terms review required");
   if(current(c)){const b=c.xagUsd*c.usdKrw/31.1034768*1000;d={...d,theoretical1kg:b,customerBuy:b*1.309,customerSell:b*.93,quoteAt:c.updatedAt,fxDate:c.fxDate}}
  }
  return {...d,premiumPct:(d.customerBuy/d.theoretical1kg-1)*100,roundTripGapPct:(1-d.customerSell/d.customerBuy)*100};
 }
 function labels(d){
  const actual=d.mode==="actual";
- return {actual,buy:actual?"KB 고시 구매가":"KB 거래조건 기준 예상 구매가",sell:actual?"KB 고시 환매가":"KB 거래조건 기준 예상 환매가",basis:actual?"KB 고시 기준 1kg":"예상가 계산 기준 1kg",cost:actual?"KB 고시 기준가격":"국제 은 환산가격",hero:actual?"실버바 고시 구매비용 차이":"실버바 예상 추가 비용",rule:actual?"은행 고시 기준 · 시장 프리미엄 아님":"판매마진 19% · 부가세 10% · 시장 프리미엄 아님",source:(actual?"KB국민은행 고시":"은행 고시가격을 확인하지 못해 거래조건으로 계산한 예상값")+" · "+stamp(d.quoteAt)+(actual?"":" · 판매마진 19%, 부가세 10%, 매입마진 7%"+(d.fxDate?" · 환율 기준일 "+d.fxDate:""))};
+ return {actual,buy:actual?"KB 고시 구매가":"KB 거래조건 기준 예상 구매가",sell:actual?"KB 고시 환매가":"KB 거래조건 기준 예상 환매가",basis:actual?"KB 고시 기준 1kg":"예상가 계산 기준 1kg",cost:actual?"KB 고시 기준가격":"국제 은 환산가격",hero:actual?"실버바 고시 구매비용 차이":"실버바 예상 추가 비용",rule:actual?"은행 고시 기준 · 시장 프리미엄 아님":"판매마진 19% · 부가세 10% · 시장 프리미엄 아님",source:(actual?"KB국민은행 고시":"은행 고시가격을 확인하지 못해 거래조건으로 계산한 예상값")+" · "+stamp(d.quoteAt)+(d.snapshotStatus==="saved"?" · 최근 저장값":"")+(actual?"":" · 판매마진 19%, 부가세 10%, 매입마진 7%"+(d.fxDate?" · 환율 기준일 "+d.fxDate:""))};
 }
 root.STQuote={current,premium,labels,stamp};
+try{const d=JSON.parse(document.querySelector("main")?.getAttribute("data-silver-quote-v547")||"null");if(current(d))root.STUnitPending=d}catch{}
 })(window);

@@ -20,7 +20,7 @@
 <section class="section"><h2>은 투자 단점: 왜 변동성이 클 수 있나?</h2><p>은은 귀금속이면서 동시에 산업용 금속의 성격을 갖습니다. 투자 수요뿐 아니라 제조업 경기, 태양광·전자 산업 수요, 광산 공급, 달러와 실질금리 등 여러 요인이 동시에 가격에 영향을 줄 수 있습니다.</p>
 <p>따라서 금과 같은 방향으로 움직이는 구간도 있지만 상승·하락폭이 더 커질 수 있습니다.</p></section>
 <section class="section"><h2>미국 금리인상기 데이터는 어떻게 봐야 하나?</h2><p>연준의 금리인상은 달러와 채권수익률을 통해 귀금속에 부담이 될 수 있지만, 인플레이션 기대·경기·시장 위험회피가 함께 움직이기 때문에 결과가 항상 같지는 않습니다. 금리인상기 분석 차트는 2004~2006, 2015~2018, 2022~2023 사이클을 시작값 100으로 정규화해 비교합니다.</p><a class="chip" href="/fed-silver-gold">금리인상기별 금·은 가격 차트 보기 →</a></section>
-<section class="section faq"><h2>은 최대낙폭 FAQ</h2><details><summary>MDD가 크면 은 투자를 하면 안 된다는 뜻인가요?</summary><p>아닙니다. 과거에 경험한 위험의 크기를 보여주는 지표로 활용할 수 있습니다.</p></details><details><summary>5년 MDD와 20년 MDD가 왜 다르나요?</summary><p>관찰 기간이 길수록 더 오래된 대형 하락장을 포함할 수 있기 때문입니다.</p></details><div class="read-next"><a class="chip" href="/silver-investment">은 투자 방법 비교 →</a><a class="chip" href="/silver-vs-gold">금과 은 MDD 비교 →</a><a class="chip" href="/silver-bar-guide">실버바 구매비용 구조 →</a></div></section><div class="notice">과거 성과는 미래 수익을 보장하지 않습니다. MDD는 사용한 가격 데이터의 빈도와 기준(일별 평균·종가·월말 등)에 따라 값이 달라질 수 있으므로 Silver Today는 계산 기준을 함께 표시합니다.</div><p class="source" id="longtermStatus">장기 분석 기준일 미확인</p></main>
+<section class="section faq"><h2>은 최대낙폭 FAQ</h2><details><summary>MDD가 크면 은 투자를 하면 안 된다는 뜻인가요?</summary><p>아닙니다. 과거에 경험한 위험의 크기를 보여주는 지표로 활용할 수 있습니다.</p></details><details><summary>5년 MDD와 20년 MDD가 왜 다르나요?</summary><p>관찰 기간이 길수록 더 오래된 대형 하락장을 포함할 수 있기 때문입니다.</p></details><div class="read-next"><a class="chip" href="/silver-investment">은 투자 방법 비교 →</a><a class="chip" href="/silver-vs-gold">금과 은 MDD 비교 →</a><a class="chip" href="/silver-bar-guide">실버바 구매비용 구조 →</a></div></section><div class="notice">과거 성과는 미래 수익을 보장하지 않습니다. MDD는 사용한 가격 데이터의 빈도와 기준(일별 평균·종가·월말 등)에 따라 값이 달라질 수 있으므로 Silver Today는 계산 기준을 함께 표시합니다.</div><p class="source" id="longtermStatus">장기 분석 기준일 미확인</p><p class="source">작성·운영: <a href="/about">Silver Today 운영자</a> · <a href="/data-sources">출처 및 계산 기준</a> · <a href="/contact">오류 제보</a></p></main>
 <footer class="footer"><div class="wrap">
   <div class="footer-links">
     <a href="/about">사이트 소개</a><a href="/privacy">개인정보처리방침</a><a href="/contact">문의</a><a href="/disclaimer">면책사항</a><a href="/terms">이용약관</a>
@@ -29,15 +29,15 @@
   국제 은가격과 환율을 바탕으로 한 정보 제공 서비스입니다. 투자 권유가 아닙니다.
 </div></footer>
 
-<script>
+<script src="/longterm-display-v547.js"></script><script>
 const $=id=>document.getElementById(id),pct=n=>Number.isFinite(n)?`${n>=0?"+":""}${n.toFixed(2)}%`:"—";
-fetch("/api/longterm",{cache:"no-store",signal:globalThis.AbortSignal?.timeout?.(12000)}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{for(const y of [5,10,20]){
+fetch("/api/longterm?v=547",{cache:"no-store",signal:globalThis.AbortSignal?.timeout?.(30000)}).then(r=>{if(!r.ok)throw Error();return r.json()}).then(d=>{if(!STLongterm.valid(d))throw Error("unverified analysis");for(const y of [5,10,20]){
  const m=d.metrics?.[y]?.silverMdd;
  if(!Number.isFinite(m?.value)||m.value>0||m.value< -100||!m.peakDate||!m.troughDate)throw Error("invalid MDD");
 }
-const ts=Date.parse(d.generatedAt||"");if(!Number.isFinite(ts))throw Error("missing analysis date");document.getElementById("longtermStatus").textContent="장기 분석 · 계산 기준 "+new Date(ts).toLocaleString("ko-KR",{timeZone:"Asia/Seoul"})+" (한국시간)";
+const ts=Date.parse(d.generatedAt||"");if(!Number.isFinite(ts))throw Error("missing analysis date");document.getElementById("longtermStatus").textContent=STLongterm.status(d);
  [5,10,20].forEach(y=>{const m=d.metrics?.[y]?.silverMdd;if(m){$("r"+y).textContent=pct(m.value);$("r"+y).className="down";$("r"+y+"d").textContent=`${String(m.peakDate).slice(0,10)} → ${String(m.troughDate).slice(0,10)}`}});
- $("riskTable").innerHTML=[5,10,20].map(y=>{const m=d.metrics[y];return `<tr><td>${y}년</td><td>${pct(m.silverReturn)}</td><td>${pct(m.goldReturn)}</td><td>${pct(m.silverMdd?.value)}</td><td>${pct(m.goldMdd?.value)}</td></tr>`}).join("");
+ $("riskTable").innerHTML=[5,10,20].map(y=>{const m=d.metrics[y];return `<tr><td>${STLongterm.rowLabel(y,m)}</td><td>${pct(m.silverReturn)}</td><td>${pct(m.goldReturn)}</td><td>${pct(m.silverMdd?.value)}</td><td>${pct(m.goldMdd?.value)}</td></tr>`}).join("");
 }).catch(()=>{if(document.querySelector(".v48-snapshot-note")&&$("riskTable").querySelectorAll("tr").length===3){
  $("longtermStatus").textContent+=" · 갱신 실패";
  return;

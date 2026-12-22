@@ -8,7 +8,7 @@ import {JP_METALS,applyJpQuote} from "./jp-metals-v539.js";
 import {applyJpCalculator} from "./jp-calculator-v5393.js";
 import {isJpHome,isLegacyJp,applyJpNavigation,applyJpOverview} from "./jp-shell-v5395.js";
 import {jpPublic,jpSitemapEntries,applyJpSeo,applyKoAlternates} from "./jp-publication-v5396.js";
-const RELEASE="V54.0";
+const RELEASE="V54.7";
 const jpSymbol=p=>/^\/ja\/[^/]+$/.test(p)&&Object.hasOwn(JP_METALS,p.slice(4))?JP_METALS[p.slice(4)]:null;
 const jpComparison=p=>p==="/ja/metal-comparison";
 const jpCalculator=p=>p==="/ja/metal-calculator";

@@ -1,4 +1,6 @@
-// V48: cache-only initial HTML; no extra upstream price requests.
+// V54.7: validated D1 first/edge fallback; initial HTML is read-only.
+import {readSnapshot,readPremium,validCurrent,validPremium} from "./_lib/silver-snapshot-v547.js";
+import {validAnalysis} from "./_lib/longterm-quality-v547.js";
 const DAY=86400000;
 const paths=new Map([["/silver-calculator","calc"],["/silver-calculator.html","calc"],["/","home"],["/index.html","home"],["/silver-price-1kg","kg"],["/silver-price-1kg.html","kg"],["/silver-price-1don","don"],["/silver-price-1don.html","don"],["/silver-price-100g","hundred"],["/silver-price-100g.html","hundred"],["/silver-risk","risk"],["/silver-risk.html","risk"],["/silver-bar-guide","bar"],["/silver-bar-guide.html","bar"],["/silver-vs-gold","compare"],["/silver-vs-gold.html","compare"],["/fed-silver-gold","fed"],["/fed-silver-gold.html","fed"],["/silver-price-1oz","oz"],["/silver-price-1oz.html","oz"],["/silver-price-500g","fivehundred"],["/silver-price-500g.html","fivehundred"]]);
 const positive=n=>typeof n==="number"&&Number.isFinite(n)&&n>0;
@@ -12,10 +14,7 @@ function stamp(v){return new Date(timestamp(v)).toLocaleString("ko-KR",{timeZone
 function dateOnly(v){return /^\d{4}-\d{2}-\d{2}/.test(String(v))?String(v).slice(0,10):"날짜 확인 필요"}
 function key(path){return new Request("https://silver-today.com/__edgecache/"+path)}
 async function read(path){try{return await (await caches.default.match(key(path)))?.json()||null}catch{return null}}
-function validCurrent(d){return d&&positive(d.xagUsd)&&positive(d.usdKrw)&&recent(d.updatedAt,4*DAY)&&recent(d.fetchedAt,2*DAY)}
-function validPremium(d){return d&&["actual","estimate"].includes(d.mode)&&positive(d.customerBuy)&&positive(d.customerSell)&&positive(d.theoretical1kg)&&finite(d.premiumPct)&&finite(d.roundTripGapPct)&&recent(d.quoteAt,4*DAY)&&recent(d.fetchedAt,2*DAY)&&(d.mode==='actual'||d.termsValidThrough==='2027-06-20'&&new Date(Date.now()+9*3600000).toISOString().slice(0,10)<=d.termsValidThrough)}
-async function save(path,res){try{const d=await res.json();if(path==="current"?!validCurrent(d):!validPremium(d))return;await caches.default.put(key("v49-trust-html-"+path),new Response(JSON.stringify(d),{headers:{"Content-Type":"application/json","Cache-Control":"public, max-age=86400"}}))}catch{}}
-function build(kind,current,premium,longterm,history){
+export function build(kind,current,premium,longterm,history){
  const values={},html={},styles={};const set=(id,value)=>{values[id]=String(value)};
  const addNote=[];
  if(validPremium(premium)&&premium.mode==="estimate"&&validCurrent(current)){const basis=current.xagUsd*current.usdKrw/31.1034768*1000;premium={...premium,theoretical1kg:basis,customerBuy:basis*1.309,customerSell:basis*.93,premiumPct:30.9,roundTripGapPct:(1-.93/1.309)*100,quoteAt:current.updatedAt,date:new Date(timestamp(current.updatedAt)+9*3600000).toISOString().slice(0,10),fxDate:current.fxDate}}
@@ -41,14 +40,14 @@ function build(kind,current,premium,longterm,history){
   else {set("premiumKbBuy",won(premium.customerBuy));set("premiumKbLabel",label);set("premiumPct",pct(premium.premiumPct));set("premiumIntl",won(premium.theoretical1kg));set("premiumSource",basis);set("snapshotText",pct(premium.premiumPct));set("premiumHeroMeta",basis);set("checkPremium",(actual?"고시 비용차 ":"예상 비용차 ")+pct(premium.premiumPct));set("premiumHeroLabel",actual?"실버바 고시 구매비용 차이":"실버바 예상 추가 비용");set("premiumBasisLabel",actual?"KB 고시 기준 1kg":"예상가 계산 기준 1kg");set("costBasisLabel",actual?"KB 고시 기준가격":"국제 은 환산가격");set("premiumHeroRule",actual?"은행 고시 기준 · 시장 프리미엄 아님":"판매마진 19% · 부가세 10% · 시장 프리미엄 아님");set("premiumHeroStatus","최근 저장값");set("premiumHeroMeta",won(Math.abs(premium.customerBuy-premium.theoretical1kg))+(premium.customerBuy>=premium.theoretical1kg?" 추가":" 낮음"));set("costIntl",won(premium.theoretical1kg));set("costVat",won(premium.theoretical1kg*1.10));set("costReal",won(premium.customerBuy));set("costRealLabel",label);set("costExtra","비교 기준가 대비 "+won(Math.abs(premium.customerBuy-premium.theoretical1kg))+(premium.customerBuy>=premium.theoretical1kg?" 추가":" 낮음"))}
   addNote.push(basis);
  }
- if(["home","risk","compare","fed"].includes(kind)&&longterm&&recent(longterm.generatedAt,14*DAY)){
+ if(["home","risk","compare","fed"].includes(kind)&&validAnalysis(longterm)){
   const rows=[];
-  for(const y of [5,10,20]){const m=longterm.metrics?.[y],s=m?.silverMdd;if(!s||!finite(s.value)||s.value>0||s.value< -100)continue;if(["home","risk"].includes(kind)){const id=kind==="home"?"mdd"+y:"r"+y;set(id,pct(s.value));set(id+(kind==="home"?"date":"d"),dateOnly(s.peakDate)+" → "+dateOnly(s.troughDate));}rows.push("<tr><td>"+y+"년</td><td>"+pct(m.silverReturn)+"</td><td>"+pct(m.goldReturn)+"</td><td>"+pct(s.value)+"</td><td>"+pct(m.goldMdd?.value)+"</td></tr>")}
+  for(const y of [5,10,20]){const m=longterm.metrics?.[y],s=m?.silverMdd;if(!s||!finite(s.value)||s.value>0||s.value< -100)continue;if(["home","risk"].includes(kind)){const id=kind==="home"?"mdd"+y:"r"+y;set(id,pct(s.value));set(id+(kind==="home"?"date":"d"),dateOnly(s.peakDate)+" → "+dateOnly(s.troughDate));}rows.push("<tr><td>"+y+"년<br><small>"+m.period.actualFrom+" ~ "+m.period.actualTo+"</small></td><td>"+pct(m.silverReturn)+"</td><td>"+pct(m.goldReturn)+"</td><td>"+pct(s.value)+"</td><td>"+pct(m.goldMdd?.value)+"</td></tr>")}
   if(rows.length===3&&kind==="risk")html.riskTable=rows.join("");
   if(rows.length===3&&kind==="compare")html.vgTable=rows.join("");
   if(kind==="fed"&&Array.isArray(longterm.cycles)){for(const [cycle,id] of [["2004-2006","c1"],["2015-2018","c2"],["2022-2023","c3"]]){const v=longterm.cycles.find(x=>x.id===cycle);if(finite(v?.silver?.change)&&finite(v?.gold?.change))set(id,"은 "+pct(v.silver.change)+" · 금 "+pct(v.gold.change))}}
-  if(rows.length&&kind==="home"){const m=longterm.metrics?.[20];if(m&&finite(m.silverMdd?.value)){set("checkMdd","20년 MDD "+pct(m.silverMdd.value));set("silverReturn",pct(m.silverReturn));set("goldReturn",pct(m.goldReturn));set("riskCompare","은 MDD "+pct(m.silverMdd.value)+" · 금 MDD "+pct(m.goldMdd?.value))}}
-  if(rows.length||kind==="fed"&&Object.keys(values).length){set("longtermStatus","최근 저장 분석 · 계산 기준 "+stamp(longterm.generatedAt));addNote.push("장기 분석 계산 기준 "+stamp(longterm.generatedAt))}
+  if(rows.length&&kind==="home"){const m=longterm.metrics?.[20];if(m&&finite(m.silverMdd?.value)){set("checkMdd","20년 MDD "+pct(m.silverMdd.value));set("comparePeriod","공통 관측 기간 "+m.period.actualFrom+" ~ "+m.period.actualTo+" · "+m.period.observations.toLocaleString("ko-KR")+"일");set("silverReturn",pct(m.silverReturn));set("goldReturn",pct(m.goldReturn));set("riskCompare","은 MDD "+pct(m.silverMdd.value)+" · 금 MDD "+pct(m.goldMdd?.value))}}
+  if(rows.length||kind==="fed"&&Object.keys(values).length){set("longtermStatus","최근 저장 분석 · 계산 기준 "+stamp(longterm.generatedAt)+" · 공통 관측 마지막 날짜 "+longterm.metrics[20].period.actualTo);addNote.push("장기 분석 계산 기준 "+stamp(longterm.generatedAt))}
  }
  if(kind==="home"&&validCurrent(current)&&history&&recent(history.fetchedAt,7*DAY)&&Array.isArray(history.rows)){
   const ref=timestamp(current.updatedAt),rs=history.rows.filter(r=>positive(r.__price)&&Number.isFinite(timestamp(r.__date))&&timestamp(r.__date)>=ref-365*DAY&&timestamp(r.__date)<=ref+DAY);
@@ -60,12 +59,11 @@ async function legacyRequest(context){
  const request=context.request,url=new URL(request.url);
  const response=await context.next();
  if(request.method!=="GET")return response;
- const api=url.pathname.match(/^\/api\/(current|premium)$/);
- if(api&&response.ok){try{context.waitUntil(save(api[1],response.clone()))}catch{}return response}
+ if(/^\/api\/(current|premium|longterm)$/.test(url.pathname)){const h=new Headers(response.headers);h.set("X-Robots-Tag","noindex, nofollow");return new Response(response.body,{status:response.status,statusText:response.statusText,headers:h})}
  const kind=paths.get(url.pathname);
  if(!kind||!response.ok||!response.headers.get("content-type")?.includes("text/html"))return response;
  try{
-  const [current,premium,longterm,history]=await Promise.all([["home","kg","don","hundred","bar","oz","fivehundred","calc"].includes(kind)?read("v49-trust-html-current"):null,["home","kg","bar"].includes(kind)?read("v49-trust-html-premium"):null,["home","risk","compare","fed"].includes(kind)?read("longterm-final-v36"):null,kind==="home"?read("raw-XAG-8500-v36"):null]);
+  const [current,premium,longterm,history]=await Promise.all([["home","kg","don","hundred","bar","oz","fivehundred","calc"].includes(kind)?readSnapshot(context,"current"):null,["home","kg","bar"].includes(kind)?readPremium(context):null,["home","risk","compare","fed"].includes(kind)?readSnapshot(context,"longterm"):null,kind==="home"?read("raw-XAG-8500-v36"):null]);
   const data=build(kind,current,premium,longterm,history);
   if(!Object.keys(data.values).length&&!Object.keys(data.html).length)return response;
   const rewriter=new HTMLRewriter();
@@ -76,7 +74,7 @@ async function legacyRequest(context){
   for(const [id,value] of Object.entries(data.values))rewriter.on("#"+id,{element(e){e.setInnerContent(value)}});
   for(const [id,value] of Object.entries(data.styles))rewriter.on("#"+id,{element(e){e.setAttribute("style",value)}});
   for(const [id,value] of Object.entries(data.html))rewriter.on("#"+id,{element(e){e.setInnerContent(value,{html:true})}});
-  rewriter.on("main",{element(e){e.prepend("<span class=\"v48-snapshot-note\" hidden aria-hidden=\"true\"></span>",{html:true})}});
+  rewriter.on("main",{element(e){if(validCurrent(current))e.setAttribute("data-silver-quote-v547",JSON.stringify(current));e.prepend("<span class=\"v48-snapshot-note\" hidden aria-hidden=\"true\"></span>",{html:true})}});
   const headers=new Headers(response.headers);headers.set("Cache-Control","no-cache");headers.delete("ETag");headers.delete("Content-Length");
   return rewriter.transform(new Response(response.body,{status:response.status,statusText:response.statusText,headers}));
  }catch{return response}

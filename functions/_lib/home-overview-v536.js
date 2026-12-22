@@ -1,3 +1,4 @@
+import {readSnapshot} from "./silver-snapshot-v547.js";
 // V53.6 home market overview: read existing snapshots only; never fetch or write on page view.
 import {DAY,parseQuote,parseFx,quoteView,positive} from "./multi-asset-v526.js";
 import {snapshotFromRows} from "./initial-quote-v5341.js";
@@ -14,7 +15,7 @@ export function silverSnapshot(d,now=Date.now()){
 export async function readHomeSnapshots(c,now=Date.now()){
  const [rows,silver]=await Promise.all([
   (async()=>{try{const r=await c.env.COPPER_DB.prepare("SELECT resource,payload FROM metal_cache_v531 WHERE resource IN (?1,?2,?3,?4)").bind("spot-XAU","spot-XPT","spot-XPD","fx-usd-krw").all();return r?.results||[]}catch{return []}})(),
-  (async()=>{try{const r=await caches.default.match(new Request("https://silver-today.com/__edgecache/v49-trust-html-current"));return r?await r.json():null}catch{return null}})()
+  readSnapshot(c,"current")
  ]);
  return Object.fromEntries(HOME_METALS.map(([s])=>[s,s==="XAG"?silverSnapshot(silver,now):snapshotFromRows(s,rows,now)]));
 }
@@ -32,7 +33,7 @@ export function overviewHTML(snapshots){
 export async function applyHomeOverview(rw,c){
  let snapshots={};try{snapshots=await readHomeSnapshots(c)}catch{}
  const html=overviewHTML(snapshots);
- rw.on("head",{element(e){e.append('<link rel="stylesheet" href="/home-metals-v536.css"><script defer src="/home-metals-v536.js?v=5381"></script>',{html:true})}});
+ rw.on("head",{element(e){e.append('<link rel="stylesheet" href="/home-metals-v536.css"><script defer src="/home-metals-v536.js?v=547"></script>',{html:true})}});
  rw.on("section.home-today",{element(e){e.after(html,{html:true})}});
  return rw;
 }
