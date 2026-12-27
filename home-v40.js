@@ -21,7 +21,7 @@
     const meta=byId("premiumHeroMeta");
     const label=byId("premiumHeroLabel");
     const status=byId("premiumHeroStatus");
-    if(label)label.textContent=Number.isFinite(prem)?(kbLabel.includes("예상")?"실버바 예상 추가 비용":"실버바 고시 구매비용 차이"):"실버바 구매비용 비교";
+    if(label)label.textContent=Number.isFinite(prem)?(kbLabel.includes("예상")?"실버바 1kg 예상 추가 비용":"실버바 1kg 고시 구매비용 차이"):"실버바 1kg 구매비용 비교";
     if(snap){
       snap.textContent=Number.isFinite(prem)?fmtPct(prem):"가격 확인 필요";
       snap.className=`value premium-hero-value ${Number.isFinite(prem)?(prem>=0?"up":"down"):""}`.trim();
@@ -29,7 +29,7 @@
     if(meta){
       if(Number.isFinite(intl)&&Number.isFinite(buy)){
         const diff=buy-intl;
-        meta.textContent=`${Math.round(Math.abs(diff)).toLocaleString("ko-KR")}원 ${diff>=0?"추가":"낮음"}`;
+        meta.textContent=`1kg 기준 ${Math.round(Math.abs(diff)).toLocaleString("ko-KR")}원 ${diff>=0?"추가":"낮음"}`;
       }else{
         meta.textContent="KB 실버바 1kg 기준 비교";
       }
@@ -52,21 +52,19 @@
       const priceWord=kbLabel.includes("예상")?"실버바 예상 구매가는":"KB 고시 구매가는";
       sent.textContent=`${momentum}. ${priceWord} 비교 기준가격보다 ${Math.abs(prem).toFixed(1)}% ${prem>=0?"높게":"낮게"} 표시되고 있습니다.`;
     }
-    set("checkPremium",Number.isFinite(prem)?`구매비용 차이 ${fmtPct(prem)}`:"KB 가격 확인 중");
+    set("checkPremium",Number.isFinite(prem)?`${text("premiumKbLabel").includes("예상")?"예상 ":"고시 "}1kg 구매비용 차이 ${fmtPct(prem)}`:"KB 가격 확인 중");
   }
 
   function renderRange(){
     try{
-      if(typeof state==="undefined"||!Array.isArray(state.hist)||state.hist.length<20)return;
-      const oneYear=state.hist.filter(p=>new Date(p.date).getTime()>=Date.now()-370*86400000).map(p=>Number(p.price)).filter(Number.isFinite);
-      const cur=Number(state.xag)||oneYear.at(-1);
-      if(oneYear.length<20||!Number.isFinite(cur))return;
-      const low=Math.min(...oneYear), high=Math.max(...oneYear);
+      const r=state?.historyModel?.ranges?.[365];
+      if(!r)return;
+      const cur=state.historyModel.quoteUsd, low=r.low, high=r.high;
       const pos=high>low?clamp((cur-low)/(high-low)*100,0,100):50;
       set("rangeLow",fmtUsd(low));set("rangeNow",fmtUsd(cur));set("rangeHigh",fmtUsd(high));
       set("rangePositionText",`1년 범위의 ${Math.round(pos)}% 지점`);
       set("checkPosition",`최근 1년 ${Math.round(pos)}% 지점`);
-      const fill=byId("rangeFill"),dot=byId("rangeDot"); if(fill)fill.style.width=pos+"%";if(dot)dot.style.left=pos+"%";
+      const fill=byId("rangeFill"),dot=byId("rangeDot"); if(fill)fill.style.width=pos+"%";if(dot){dot.style.left=pos+"%";dot.style.visibility="visible";}
       const badge=byId("rangeBadge");
       const card=byId("yearRangeCard");
       let msg="최근 1년 가격 범위의 중간 구간에 있습니다.";

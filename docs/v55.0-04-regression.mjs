@@ -38,7 +38,7 @@ test("malicious period dates never inserted in row labels",()=>{const x=structur
 // Independently exercise existing middleware build() with imports for actual validation and a stub for
 // unrelated release shell. The production route is not invoked and no network or DB I/O occurs.
 const middleware=file("functions/_middleware.js");
-const importsRewritten=middleware.replace(/from "\.\/_lib\/([^"]+)"/g,(_,name)=>'from "'+new URL("../functions/_lib/"+name,import.meta.url).href+'"').replace(/import \{releaseRequest\} from "[^"]+";/,"const releaseRequest=()=>{throw Error('not used in unit test')};");
+const importsRewritten=middleware.replace(/from "\.\/_lib\/([^"]+)"/g,(_,name)=>'from "'+new URL("../functions/_lib/"+name,import.meta.url).href+'"').replace('from "../home-history-v5507.js"','from "'+new URL("../home-history-v5507.js",import.meta.url).href+'"').replace(/import \{releaseRequest\} from "[^"]+";/,"const releaseRequest=()=>{throw Error('not used in unit test')};");
 const mod=await import("data:text/javascript;base64,"+Buffer.from(importsRewritten).toString("base64"));
 const realDate=Date.now;
 try{Date.now=()=>now;

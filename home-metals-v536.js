@@ -23,10 +23,10 @@ const stamp=d=>new Date(d).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",year:"n
 function render(card,d){
  const put=(k,v)=>{card.querySelector('[data-hm="'+k+'"]').textContent=v};
  put("don",won(d.krw?.perDon));put("gram",won(d.krw?.perGram));put("usd",usd(d.priceUsd));put("time","가격 "+stamp(d.updatedAt)+" (KST)"+(d.fx?" · 환율 "+d.fx.date:""));
- put("status",(d.state==="saved"?"최근 저장 시세":"가격 기준값 확인")+(d.krw?"":" · 환율 확인 필요"));
+ put("status",(Date.now()-Date.parse(d.updatedAt)>DAY?"24시간 초과 · ":"")+(d.state==="saved"?"최근 저장 시세":"가격 기준값 확인")+(d.krw?"":" · 환율 확인 필요"));
 }
 function unavailable(card,s){
- try{const d=validated(last[s],s);render(card,d);card.querySelector('[data-hm="status"]').textContent="갱신 실패 · 유효한 이전 저장값"+(d.krw?"":" · 환율 확인 필요")}
+ try{const d=validated(last[s],s);render(card,d);card.querySelector('[data-hm="status"]').textContent=(Date.now()-Date.parse(d.updatedAt)>DAY?"24시간 초과 · ":"")+"갱신 실패 · 유효한 이전 저장값"+(d.krw?"":" · 환율 확인 필요")}
  catch{for(const k of ["don","gram","usd"])card.querySelector('[data-hm="'+k+'"]').textContent="—";card.querySelector('[data-hm="time"]').textContent="유효한 가격 기준시각 없음";card.querySelector('[data-hm="status"]').textContent="시세 확인 불가"}
 }
 window.addEventListener("st:silver-current",e=>{
@@ -46,7 +46,7 @@ button.addEventListener("click",async()=>{
    catch{unavailable(card,s);return false}
   }));
   const ok=results.filter(r=>r.status==="fulfilled"&&r.value).length;
-  state.textContent=(ok===4?"네 금속의 원화 환산값을 확인했습니다.":ok+"개 금속 원화 환산값 확인 · 나머지는 환율 또는 시세 연결 확인 필요.")+" 금속별 가격 기준시각과 환율 기준일은 다를 수 있습니다.";
+  state.textContent=(ok===4?"네 금속의 원화 환산값을 확인했습니다.":ok+"개 금속 원화 환산값 확인 · 나머지는 환율 또는 시세 연결 확인 필요.")+" 동일 시점 가격이 아닙니다. 금속별 가격 기준시각과 환율 기준일을 확인하세요.";
  }finally{clearTimeout(timer);busy=false;button.disabled=false}
 });
 })();
