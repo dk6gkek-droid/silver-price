@@ -1,0 +1,22 @@
+# Private screenshots and local state — never commit.
+Pictures/
+Screenshots/
+desktop.ini
+Thumbs.db
+.DS_Store
+.env
+.env.*
+!.env.example
+.dev.vars
+.dev.vars.*
+*.pem
+*.key
+*.p12
+*.pfx
+*.log
+*.bak
+*.zip
+node_modules/
+.wrangler/
+dist/
+.dist-stage-*/
