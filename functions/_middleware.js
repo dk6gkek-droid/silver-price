@@ -94,4 +94,5 @@ async function legacyRequest(context){
 }
 
 import {releaseRequest} from "./_lib/release-v531.js";
-export async function onRequest(context){return releaseRequest(context,legacyRequest)}
+import {responsePolicy} from "./_lib/response-policy-v5509.js";
+export async function onRequest(context){return responsePolicy(context.request,await releaseRequest(context,legacyRequest))}

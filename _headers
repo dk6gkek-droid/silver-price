@@ -1,8 +1,10 @@
+# V55.0-09: fallback static headers. Final Functions responses use response-policy-v5509.js.
 /*
   Cache-Control: no-cache
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: SAMEORIGIN
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: camera=(), microphone=(), geolocation=()
 
-/*.html
-  Cache-Control: no-cache
-
-/app-v31.js
-  Cache-Control: no-cache
+https://silver-today.com/*
+  Strict-Transport-Security: max-age=2592000
