@@ -8,9 +8,9 @@ import {blockedPrivatePath,privateNotFound} from "../functions/_lib/private-path
 import {releaseRequest} from "../functions/_lib/release-v531.js";
 const root=fileURLToPath(new URL("../",import.meta.url)),read=p=>readFileSync(join(root,p),"utf8");
 let checks=0;async function test(label,fn){await fn();checks++;console.log("PASS "+label)}
-const deny=["/Pictures","/Pictures/","/pIcTuReS/Screenshots/a.png","/%50ictures/a.png","/%2550ictures/a.png","//Pictures///a.png","/Pictures%2fa.png","/Pictures%5ca.png","/pictures./a.png","/pictures%20/a.png","/docs/a.md","/DOCS","/docs%252Fa.md","/sql/migration.sql","/scripts/public-files.json","/functions/_lib/code.js","/dist/index.html","/node_modules/package/index.js","/.git/config","/.github/workflows/ci.yml","/.env","/.dev.vars","/api/../.git/config","/API_SETUP.md","/V40_PATCH_NOTES.MD","/local.log","/a.pem","/local.zip","/backup.ps1","/_headers","/_routes.json","/_redirects","/a%00.js","/%ZZ","/docs;anything/a.html","/a%2525252525252ebak","/assets/desktop.ini"];
+const deny=["/assets/gold-silver-ratio-20y.csv","/assets/gold-silver-ratio-20y.png","/assets/gold-silver-ratio-20y-v49.svg","/Pictures","/Pictures/","/pIcTuReS/Screenshots/a.png","/%50ictures/a.png","/%2550ictures/a.png","//Pictures///a.png","/Pictures%2fa.png","/Pictures%5ca.png","/pictures./a.png","/pictures%20/a.png","/docs/a.md","/DOCS","/docs%252Fa.md","/sql/migration.sql","/scripts/public-files.json","/functions/_lib/code.js","/dist/index.html","/node_modules/package/index.js","/.git/config","/.github/workflows/ci.yml","/.env","/.dev.vars","/api/../.git/config","/API_SETUP.md","/V40_PATCH_NOTES.MD","/local.log","/a.pem","/local.zip","/backup.ps1","/_headers","/_routes.json","/_redirects","/a%00.js","/%ZZ","/docs;anything/a.html","/a%2525252525252ebak","/assets/desktop.ini"];
 for(const p of deny)await test("private path denied "+p,()=>assert.equal(blockedPrivatePath(p),true));
-const allow=["/","/index.html","/ja/","/ja/gold-price/","/assets/share-gold-price-v5343.png","/assets/gold-silver-ratio-20y.csv","/app-v31.js","/home-history-v5507.js","/api/current","/api/history","/api/premium","/api/metal-comparison-v535","/ads.txt","/robots.txt","/sitemap.xml","/release-info.json","/market-preview-v529r"];
+const allow=["/","/index.html","/ja/","/ja/gold-price/","/assets/share-gold-price-v5343.png","/app-v31.js","/home-history-v5507.js","/api/current","/api/history","/api/premium","/api/metal-comparison-v535","/ads.txt","/robots.txt","/sitemap.xml","/release-info.json","/market-preview-v529r"];
 for(const p of allow)await test("public/controlled route preserved "+p,()=>assert.equal(blockedPrivatePath(p),false));
 const modes=[{host:"silver-today.com",env:{}},{host:"silver-today.com",env:{MULTI_ASSET_RELEASE_MODE:"live",GOLD_API_KEY:"fixture",COPPER_DB:{},MULTI_ASSET_HISTORY_SYMBOLS:"XAU,XPT,XPD"}},{host:"audit.silver-price.pages.dev",env:{MULTI_ASSET_PREVIEW_ENABLED:"1"}}];
 for(const mode of modes)await test("real release handler blocks private paths for "+mode.host+" "+JSON.stringify(Object.keys(mode.env)),async()=>{
@@ -22,7 +22,7 @@ for(const mode of modes)await test("real release handler blocks private paths fo
  }
 });
 await test("real legacy public static and API routes still delegate",async()=>{
- const mode=modes[1];for(const p of ["/","/app-v31.js","/assets/gold-silver-ratio-20y.csv","/api/current","/api/history","/ads.txt","/robots.txt"]){
+ const mode=modes[1];for(const p of ["/","/app-v31.js","/api/current","/api/history","/ads.txt","/robots.txt"]){
   let count=0;const r=await releaseRequest({request:new Request("https://"+mode.host+p),env:mode.env},()=>{count++;return new Response("fixture",{headers:{"Content-Type":"text/plain"}})});
   assert.equal(count,1,p);assert.equal(r.status,200,p);assert.equal(await r.text(),"fixture",p)
  }

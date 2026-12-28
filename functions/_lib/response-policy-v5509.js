@@ -56,8 +56,6 @@ const CODE=new Set([
  "/unit-tools-v496.js"
 ]);
 const IMAGE=new Set([
- "/assets/gold-silver-ratio-20y-v49.svg",
- "/assets/gold-silver-ratio-20y.png",
  "/assets/share-gold-price-v5343.png",
  "/assets/share-palladium-price-v5343.png",
  "/assets/share-platinum-price-v5343.png"

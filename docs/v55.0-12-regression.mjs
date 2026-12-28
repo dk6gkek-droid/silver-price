@@ -1,0 +1,15 @@
+import assert from "node:assert/strict";
+import {readFileSync,existsSync} from "node:fs";
+import {blockedPrivatePath} from "../functions/_lib/private-path-v5508.js";
+import {approvedStaticTTL} from "../functions/_lib/response-policy-v5509.js";
+const f=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+let n=0;const test=(name,fn)=>{fn();n++;console.log("PASS "+name)};
+const home=f("index.html"),gang=f("gangnam-vs-gold-silver.html"),ko=f("data-sources.html"),ja=f("ja/data-sources/index.html"),manifest=JSON.parse(f("scripts/public-files.json")).publicFiles;
+test("official terms links and conditional permissions",()=>{for(const link of ["https://gold-api.com/terms","https://frankfurter.dev/license/","https://goldprice.dev/terms","https://fred.stlouisfed.org/legal/"])assert.ok(ko.includes(link));assert.match(ko,/별도 서면 계약/);assert.match(ko,/원천 데이터 권리/);assert.match(ko,/2026-12-28/)});
+test("Frankfurter v2 default blend not single central bank",()=>{assert.match(ko,/기본 혼합 참고환율/);assert.match(ko,/특정 중앙은행 단독 고시가 아니/);assert.match(ja,/既定の合成参考レート/);assert.match(ja,/単一の中央銀行/);assert.match(ja,/gold-api.com\/terms/)});
+test("home and comparison held data removed, independent educational material retained",()=>{for(const s of [home,gang])assert.doesNotMatch(s,/StatMuse|statmuse\.com|70\.2배|90\.8배|46\.0배|4\.36억원|8\.66억원|66\.75억원|223,696원/);assert.match(home,/금 2,400달러\/온스, 은 30달러\/온스라면 금은비는 80배/);assert.match(home,/가상 가격/);assert.match(gang,/가상 예시/);assert.match(gang,/1억 5천만원/);assert.match(gang,/8천만원/)});
+test("three legacy assets denied even in root deployment",()=>{for(const p of ["assets/gold-silver-ratio-20y.csv","assets/gold-silver-ratio-20y.png","assets/gold-silver-ratio-20y-v49.svg"]){assert.ok(!manifest.includes(p));assert.ok(!existsSync(new URL("../"+p,import.meta.url)));assert.equal(blockedPrivatePath("/"+p),true);assert.equal(blockedPrivatePath("/"+p.toUpperCase()),true);assert.equal(approvedStaticTTL("/"+p),0);assert.ok(!home.includes(p))}});
+test("original canonical and single H1, no noindex on existing articles",()=>{for(const [page,path] of [[home,"/"],[gang,"/gangnam-vs-gold-silver"],[ko,"/data-sources"],[ja,"/ja/data-sources/"]]){assert.ok(page.includes("https://silver-today.com"+path));assert.equal((page.match(/<h1\b/g)||[]).length,1);assert.doesNotMatch(page,/name="robots" content="noindex/)}});
+test("only reviewed page lastmods updated",()=>{const urls=[...f("sitemap.xml").matchAll(/<loc>(.*?)<\/loc><lastmod>2026-12-28<\/lastmod>/g)].map(x=>x[1].replace("https://silver-today.com",""));assert.deepEqual(urls.sort(),["/","/data-sources","/gangnam-vs-gold-silver","/ja/data-sources/"].sort())});
+test("rights gates unchanged and no new public ingestion paths",()=>{assert.match(f("functions/_lib/release-config-v531.js"),/COPPER_PUBLIC_APPROVED==="1"/);assert.match(f("functions/api/commodity-analysis-v550.js"),/provider_rights_pending/);assert.match(f("functions/_lib/release-v531.js"),/PLATINUM_WB_APPROVED!=="1"/);assert.equal(manifest.length,119)});
+console.log(n+" checks passed; official references and local static checks, no production deploy");
