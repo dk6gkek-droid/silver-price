@@ -1,3 +1,4 @@
+import {readImpact,impactHTML} from "./_lib/fx-impact-v5514.js";
 import {readRatio,ratioHTML} from "./_lib/gold-silver-ratio-v5513.js";
 import {readHomeHistorySnapshot} from "./_lib/home-history-cache-v5510.js";
 import {homeHistory,historyScore,metricText,metricDate,chartSvg,rangeSummary} from "../home-history-v5507.js";
@@ -80,6 +81,7 @@ async function legacyRequest(context){
   const [current,premium,longterm,history]=await Promise.all([["home","kg","don","hundred","bar","oz","fivehundred","calc"].includes(kind)?readSnapshot(context,"current"):null,["home","kg","bar"].includes(kind)?readPremium(context):null,["home","risk","compare","fed","ratio"].includes(kind)?readSnapshot(context,"longterm"):null,kind==="home"?Promise.all([readHomeHistorySnapshot(context),read("raw-XAG-8500-v36"),read("raw-XAG-v547")]).then(([shared,legacy,newer])=>[shared,legacy?.symbol==="XAG"?legacy:null,newer&&(!Object.hasOwn(newer,"symbol")||newer.symbol==="XAG")?newer:null]):null]);
   const data=build(kind,current,premium,longterm,history);
   if(kind==="home"||kind==="ratio"){try{const rendered=ratioHTML(await readRatio(context,longterm),kind==="ratio");if(rendered)data.html.ratioLive=rendered}catch{}}
+  if(kind==="ratio"){try{const rendered=impactHTML(await readImpact(context));if(rendered)data.html.fxImpactLive=rendered}catch{}}
   if(!Object.keys(data.values).length&&!Object.keys(data.html).length)return response;
   const rewriter=new HTMLRewriter();
   if(kind==="calc"&&data.values.v){
