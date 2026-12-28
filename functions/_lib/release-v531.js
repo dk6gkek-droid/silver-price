@@ -1,3 +1,4 @@
+import {documentRedirect} from "./index-path-v5525.js";
 import {initialComparison} from "./comparison-initial-v5519.js";
 import {METALS,releaseMode,normalizedPath,copperAllowed,visibleMetals} from "./release-config-v531.js";
 import {isLegacyKo,applyShell} from "./brand-shell-v532.js";
@@ -28,6 +29,8 @@ function transform(r,rw,robots){
 export async function releaseRequest(c,legacy){
  const url=new URL(c.request.url),p=normalizedPath(url.pathname).replace(/^(\/ja\/(?:gold-price|platinum-price|palladium-price|metal-comparison|metal-calculator|metal-investment))\/index$/,"$1"),mode=releaseMode(c),publicJp=jpPublic(mode),asset=assets.has(p),api=apis.has(p);
  if(blockedPrivatePath(url.pathname))return privateNotFound(c.request.method);
+ const redirect=documentRedirect(c.request,url,mode,asset,p==="/copper-price"&&copperAllowed(c));
+ if(redirect)return redirect;
  if(p==="/release-info.json"){
   if(!["GET","HEAD"].includes(c.request.method))return blocked();
   const enabled=mode==="live"||mode==="preview",jpStatus=publicJp?"index-enabled":mode==="off"?"disabled":"qa-noindex";
