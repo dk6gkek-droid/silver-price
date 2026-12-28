@@ -1,10 +1,11 @@
+import {readRatio,ratioHTML} from "./_lib/gold-silver-ratio-v5513.js";
 import {readHomeHistorySnapshot} from "./_lib/home-history-cache-v5510.js";
 import {homeHistory,historyScore,metricText,metricDate,chartSvg,rangeSummary} from "../home-history-v5507.js";
 // V54.7: validated D1 first/edge fallback; initial HTML is read-only.
 import {readSnapshot,readPremium,validCurrent,validPremium} from "./_lib/silver-snapshot-v547.js";
 import {validAnalysis} from "./_lib/longterm-quality-v547.js";
 const DAY=86400000;
-const paths=new Map([["/silver-calculator","calc"],["/silver-calculator.html","calc"],["/","home"],["/index.html","home"],["/silver-price-1kg","kg"],["/silver-price-1kg.html","kg"],["/silver-price-1don","don"],["/silver-price-1don.html","don"],["/silver-price-100g","hundred"],["/silver-price-100g.html","hundred"],["/silver-risk","risk"],["/silver-risk.html","risk"],["/silver-bar-guide","bar"],["/silver-bar-guide.html","bar"],["/silver-vs-gold","compare"],["/silver-vs-gold.html","compare"],["/fed-silver-gold","fed"],["/fed-silver-gold.html","fed"],["/silver-price-1oz","oz"],["/silver-price-1oz.html","oz"],["/silver-price-500g","fivehundred"],["/silver-price-500g.html","fivehundred"]]);
+const paths=new Map([["/wall-street-indicators","ratio"],["/wall-street-indicators.html","ratio"],["/silver-calculator","calc"],["/silver-calculator.html","calc"],["/","home"],["/index.html","home"],["/silver-price-1kg","kg"],["/silver-price-1kg.html","kg"],["/silver-price-1don","don"],["/silver-price-1don.html","don"],["/silver-price-100g","hundred"],["/silver-price-100g.html","hundred"],["/silver-risk","risk"],["/silver-risk.html","risk"],["/silver-bar-guide","bar"],["/silver-bar-guide.html","bar"],["/silver-vs-gold","compare"],["/silver-vs-gold.html","compare"],["/fed-silver-gold","fed"],["/fed-silver-gold.html","fed"],["/silver-price-1oz","oz"],["/silver-price-1oz.html","oz"],["/silver-price-500g","fivehundred"],["/silver-price-500g.html","fivehundred"]]);
 const positive=n=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 const finite=n=>typeof n==="number"&&Number.isFinite(n);
 const won=n=>Math.round(n).toLocaleString("ko-KR")+"원";
@@ -76,8 +77,9 @@ async function legacyRequest(context){
  const kind=paths.get(url.pathname);
  if(!kind||!response.ok||!response.headers.get("content-type")?.includes("text/html"))return response;
  try{
-  const [current,premium,longterm,history]=await Promise.all([["home","kg","don","hundred","bar","oz","fivehundred","calc"].includes(kind)?readSnapshot(context,"current"):null,["home","kg","bar"].includes(kind)?readPremium(context):null,["home","risk","compare","fed"].includes(kind)?readSnapshot(context,"longterm"):null,kind==="home"?Promise.all([readHomeHistorySnapshot(context),read("raw-XAG-8500-v36"),read("raw-XAG-v547")]).then(([shared,legacy,newer])=>[shared,legacy?.symbol==="XAG"?legacy:null,newer&&(!Object.hasOwn(newer,"symbol")||newer.symbol==="XAG")?newer:null]):null]);
+  const [current,premium,longterm,history]=await Promise.all([["home","kg","don","hundred","bar","oz","fivehundred","calc"].includes(kind)?readSnapshot(context,"current"):null,["home","kg","bar"].includes(kind)?readPremium(context):null,["home","risk","compare","fed","ratio"].includes(kind)?readSnapshot(context,"longterm"):null,kind==="home"?Promise.all([readHomeHistorySnapshot(context),read("raw-XAG-8500-v36"),read("raw-XAG-v547")]).then(([shared,legacy,newer])=>[shared,legacy?.symbol==="XAG"?legacy:null,newer&&(!Object.hasOwn(newer,"symbol")||newer.symbol==="XAG")?newer:null]):null]);
   const data=build(kind,current,premium,longterm,history);
+  if(kind==="home"||kind==="ratio"){try{const rendered=ratioHTML(await readRatio(context,longterm),kind==="ratio");if(rendered)data.html.ratioLive=rendered}catch{}}
   if(!Object.keys(data.values).length&&!Object.keys(data.html).length)return response;
   const rewriter=new HTMLRewriter();
   if(kind==="calc"&&data.values.v){

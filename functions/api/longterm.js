@@ -1,3 +1,4 @@
+import {buildRatio} from "../_lib/gold-silver-ratio-v5513.js";
 // V54.7: keep legacy history API / Japan cache untouched. Publish only validated common-date data.
 import {DAY} from "../_lib/multi-asset-v526.js";
 import {requestedDates,normalizeHistory,buildAnalysis,validAnalysis,cycleCount} from "../_lib/longterm-quality-v547.js";
@@ -59,11 +60,13 @@ async function refresh(c,now,previous){
   result=buildAnalysis(silver.normalized,gold.normalized,now);
  }
  if(previous&&(cycleCount(result)<cycleCount(previous)||result.metrics[20].period.actualTo<previous.metrics[20].period.actualTo))throw Error("history_regression");
+ // Derived internal ratio shares the validated refresh, without another provider call.
+ try{const ratio=buildRatio(silver.normalized,gold.normalized,now);if(ratio)result.ratioV5513=ratio}catch{}
  // Only publish raw cache once the full 5/10/20-year calculation passes.
  await Promise.all([silver.needsStore?put(c,"raw-XAG-v547",silver.raw,RAW_TTL):null,gold.needsStore?put(c,"raw-XAU-v547",gold.raw,RAW_TTL):null,saveSnapshot(c,"longterm",result,now)]);
  return result;
 }
-const response=(d,status)=>Response.json({...d,finalCache:status},{headers:{"Cache-Control":"public, max-age=3600, s-maxage=3600","X-Robots-Tag":"noindex, nofollow"}});
+const response=({ratioV5513,...d},status)=>Response.json({...d,finalCache:status},{headers:{"Cache-Control":"public, max-age=3600, s-maxage=3600","X-Robots-Tag":"noindex, nofollow"}});
 const unavailable=()=>Response.json({error:"longterm_analysis_unavailable"},{status:502,headers:{"Cache-Control":"no-store","X-Robots-Tag":"noindex, nofollow"}});
 export async function onRequestGet(c){
  const now=Date.now(),saved=await readSnapshot(c,"longterm",now,true);
