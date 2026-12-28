@@ -20,3 +20,8 @@ node_modules/
 .wrangler/
 dist/
 .dist-stage-*/
+
+# Monthly commodity workbook and normalized private import (not approved for publication).
+private-data/
+*.xlsx
+__pycache__/
