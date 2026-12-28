@@ -1,7 +1,7 @@
 // V52.9R: isolate preview requests from production cache writes; one shared loader.
 import {tagged,fromError,safeDiagnostic} from "./diagnostics-v529r2.js";
 import {refreshFxHistory,fxCoverage} from "./fx-history-v529r4.js";
-import {DAY,SYMBOLS,normalizeDaily,fxMap,isoDay,summarize} from "./multi-asset-v526.js";
+import {DAY,SYMBOLS,hasHistory,normalizeDaily,fxMap,isoDay,summarize} from "./multi-asset-v526.js";
 import {assetHost,PRECIOUS} from "./release-config-v531.js";
 import {sharedMetal} from "./metal-cache-v531.js";
 import {planHistory,mergeHistory} from "./history-refresh-v533.js";
@@ -48,7 +48,7 @@ async function resource(context,name,legacy,check,load,options={}){
 export async function getPreviewRaw(symbol,context,days=7305){
  if(!PRECIOUS.includes(symbol)||!context.env?.GOLD_API_KEY||!previewHost(context))throw Error("invalid_symbol_or_key");
  const short=symbol==="XPT"&&[30,90,365].includes(days);
- const check=d=>d.symbol===symbol&&Array.isArray(d.rows)&&normalizeDaily(d.rows,"1900-01-01","2100-12-31").rows.length>=20;
+ const check=d=>d.symbol===symbol&&Array.isArray(d.rows)&&hasHistory(d.rows);
  // Reuse a recent valid long platinum snapshot before making any short request.
  // Read-only lookup; do not initiate the 8500-day fetch for short charts.
  if(short){

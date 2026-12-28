@@ -1,6 +1,7 @@
+import {analysisCache} from "./analysis-cache-v5522.js";
 // V55.0-14: derived reference-price attribution, using existing caches only.
 import {DAY,windowDates} from "./multi-asset-v526.js";
-import {analyzeBasket,adaptGoldSnapshot,adaptKrwSnapshot} from "./commodity-engine-v550.js";
+import {impactWindow,adaptGoldSnapshot,adaptKrwSnapshot} from "./commodity-engine-v550.js";
 import {releaseMode} from "./release-config-v531.js";
 const IDS=["XAG","XAU","XPT","XPD"];
 export const WINDOWS=[30,90,365,1826];
@@ -19,19 +20,20 @@ function candidate(id,p){
 }
 export function calculateImpact({metals,fx,ids=IDS,now=Date.now()}){
  const active=IDS.filter(id=>ids.includes(id)),out=[];
- const prepared=Object.fromEntries(active.map(id=>[id,(metals[id]??[]).map(p=>candidate(id,p)).filter(Boolean)]));
- const rates=fx.map(adaptKrwSnapshot).filter(Boolean);
+ // Invalid dates must remain visible to the validator even outside a window.
+ const range=windowDates(1826,now);
+ const trim=s=>({...s,rows:s.rows.filter(r=>!r.period||!/^\d{4}-\d{2}-\d{2}$/.test(r.period)||r.period>=range.from&&r.period<=range.to)});
+ const prepared=Object.fromEntries(active.map(id=>[id,(metals[id]??[]).map(p=>candidate(id,p)).filter(Boolean).map(trim)]));
+ const rates=fx.map(adaptKrwSnapshot).filter(Boolean).map(trim);
  for(const days of WINDOWS){
-  const {from,to}=windowDates(days,now),rows=[];
+  const {from,to}=windowDates(days,now),rows=[],evaluate=impactWindow(from,to,now);
   for(const id of active){
    const choices=[];
    for(const s of prepared[id])for(const f of rates){
     try{
-     const r=analyzeBasket({ids:[id],series:{[id]:s},fx:f,from,to,currency:"KRW",now});
-     if(r.state!=="complete")continue;
-     const v=r.assets[0]?.metrics?.fxDecomposition,p=r.period;
-     if(!v||!Object.values(v).every(Number.isFinite)||!near(v.usdReturnPct+v.fxReturnPct+v.interactionPct,v.totalPct))continue;
-     choices.push({id,period:p,...v,metalAt:s.fetchedAt,fxAt:f.fetchedAt,unmatchedFx:r.statuses[0].quality.unmatchedFx});
+     const v=evaluate(id,s,f);
+     if(!v||!near(v.usdReturnPct+v.fxReturnPct+v.interactionPct,v.totalPct))continue;
+     choices.push({id,...v,metalAt:s.fetchedAt,fxAt:f.fetchedAt});
     }catch{}
    }
    // Prefer latest common observation, then wider matched coverage, then newest ingestion.
@@ -60,6 +62,8 @@ export async function readImpact(c,now=Date.now()){
  if(new URL(c.request.url).hostname!=="silver-today.com")return null;
  const db=c.env?.COPPER_DB;
  const ids=releaseMode(c)==="live"?IDS:["XAG"];
+ const cache=analysisCache(c,"impact-"+ids.length,now),hit=await cache.read();
+ if(hit)return hit;
  const [metalResults,fx]=await Promise.all([
   Promise.all(ids.map(async id=>{
    const sources=id==="XAG"?[edgeRead(id,"v547"),edgeRead(id,"8500-v36")]:
@@ -68,7 +72,10 @@ export async function readImpact(c,now=Date.now()){
   })),
   Promise.all([365,1826].map(d=>dbRead(db,"metal_fx_cache_v5313","fx-history-"+d)))
  ]);
- return calculateImpact({metals:Object.fromEntries(metalResults),fx:fx.filter(Boolean),ids,now});
+ const groups=calculateImpact({metals:Object.fromEntries(metalResults),fx:fx.filter(Boolean),ids,now});
+ const rows=groups.flatMap(g=>g.rows);
+ if(rows.every(r=>r.period))cache.save(groups,rows.flatMap(r=>[r.metalAt,r.fxAt]));
+ return groups;
 }
 function table(group){
  return '<div class="table-wrap table-wide"><table aria-label="'+PERIOD[group.days]+' 국제가격과 환율 기여도"><thead><tr><th scope="col">금속 / 실제 관측일</th><th scope="col">국제가격</th><th scope="col">환율</th><th scope="col">교차효과</th><th scope="col">원화 변화</th></tr></thead><tbody>'+group.rows.map(r=>{

@@ -1,3 +1,4 @@
+import {analysisCache} from "../_lib/analysis-cache-v5522.js";
 import {fromError,tagged} from "../_lib/diagnostics-v529r2.js";
 // V52.6 opt-in preview: reuse legacy raw and FX caches without modifying legacy APIs.
 import {previewHost,getPreviewRaw} from "../_lib/preview-data-v529r.js";
@@ -19,6 +20,8 @@ export async function onRequestGet(context){
  if(!allowed.has(symbol))return fail("history_not_enabled_for_symbol",403);
  if(!env.GOLD_API_KEY)return fail("history_unconfigured",503);
  try{
+  const cache=analysisCache(context,"asset-"+symbol+"-"+currency+"-"+days),hit=await cache.read();
+  if(hit)return Response.json(hit,{headers:{"Cache-Control":"private,no-store"}});
   const now=Date.now(),{from,to}=windowDates(days,now);
   const scoped=async(source,job)=>{try{return await job()}catch(e){if(e?.diagnostic)throw e;throw tagged(source,"unknown")}};
   const [raw,fx]=await Promise.all([scoped("history",()=>getPreviewRaw(symbol,context,days)),currency==="KRW"?scoped("fx",()=>getChartFx(context,days)):Promise.resolve({rows:[],state:"not_required",fetchedAt:null})]);
@@ -26,6 +29,9 @@ export async function onRequestGet(context){
   if(!Array.isArray(raw?.rows)||!Number.isFinite(t)||t>now+600000||now-t>7*DAY)throw tagged("history","invalid_cache");
   const s=localSeries(symbol,raw.rows,fx.rows,currency,from,to),stats=summarize(s.rows,from,to);
   if(!s.rows.length)return fail("no_valid_observations",503,{source:currency==="KRW"?"fx":"history",code:"no_observations",upstreamStatus:null});
-  return Response.json({version:"v526",symbol,currency,unit:s.unit,basis:"Daily average reference prices in native unit; KRW conversion uses same UTC-date USD/KRW rate, no forward fill; price change only, excludes fees and income",generatedAt:new Date().toISOString(),source:{price:"Gold API",fx:currency==="KRW"?"Frankfurter":null},dataStatus:{price:raw.cacheState||"miss",priceFetchedAt:raw.fetchedAt,fx:fx.state,fxFetchedAt:fx.fetchedAt??null,priceDiagnostic:raw.diagnostic??null,fxDiagnostic:fx.diagnostic??null},quality:s.quality,...stats,sampling:days<=370?"daily":"last matched observation each month plus first",points:sampleRows(s.rows,days)},{headers:{"Cache-Control":"private,no-store"}});
+  const body={version:"v526",symbol,currency,unit:s.unit,basis:"Daily average reference prices in native unit; KRW conversion uses same UTC-date USD/KRW rate, no forward fill; price change only, excludes fees and income",generatedAt:new Date().toISOString(),source:{price:"Gold API",fx:currency==="KRW"?"Frankfurter":null},dataStatus:{price:raw.cacheState||"miss",priceFetchedAt:raw.fetchedAt,fx:fx.state,fxFetchedAt:fx.fetchedAt??null,priceDiagnostic:raw.diagnostic??null,fxDiagnostic:fx.diagnostic??null},quality:s.quality,...stats,sampling:days<=370?"daily":"last matched observation each month plus first",points:sampleRows(s.rows,days)};
+  if(stats.period.complete&&!raw.diagnostic&&!fx.diagnostic&&raw.cacheState!=="stale"&&fx.state!=="saved"&&fx.state!=="stale")cache.save(body,currency==="USD"?[raw.fetchedAt]:[raw.fetchedAt,fx.fetchedAt]);
+  return Response.json(body,{headers:{"Cache-Control":"private,no-store"}});
  }catch(e){return fail("asset_history_unavailable",503,fromError(e))}
 }
+

@@ -1,0 +1,71 @@
+import assert from "node:assert/strict";
+import {analysisCache} from "../functions/_lib/analysis-cache-v5522.js";
+import {hasHistory,dayKey,normalizeDaily,DAY} from "../functions/_lib/multi-asset-v526.js";
+import {onRequestGet as ko} from "../functions/api/metal-comparison-v535.js";
+import {onRequestGet as ja} from "../functions/api/jp-comparison-v5392.js";
+import {onRequestGet as asset} from "../functions/api/asset-history-v526.js";
+import {onRequestGet as pair} from "../functions/api/gold-platinum-v529.js";
+import {readImpact} from "../functions/_lib/fx-impact-v5514.js";
+const now=Date.parse("2026-12-28T11:00:00Z"),fetchedAt=new Date(now).toISOString();
+Date.now=()=>now;
+const rows=Array.from({length:1826},(_,i)=>({day:new Date(now-(1826-i)*DAY).toISOString().slice(0,10),avg_price:i+1}));
+const rates=rows.map(({day})=>({date:day,rate:1300,base:"USD",quote:"KRW"}));
+const sample=rows.slice(0,20).reverse();
+assert.equal(hasHistory(sample),true);
+assert.equal(hasHistory([...sample,{...sample[0],avg_price:99},sample[0]]),false);
+assert.equal(normalizeDaily(sample,"1900","2100").rows[0].date,rows[0].day);
+assert.equal(dayKey("1900-02-29"),null);
+assert.equal(dayKey("2000-02-29"),"2000-02-29");
+assert.equal(dayKey("2026-04-31"),null);
+assert.equal(dayKey("2026-01-01T00:00:00+09:00"),"2025-12-31");
+const store=new Map();
+let reads=0,partial=false,calls=0;
+globalThis.fetch=async()=>{calls++;throw Error("unexpected provider request")};
+globalThis.caches={default:{
+ match:async k=>k.url.endsWith("raw-XAG-8500-v36")?Response.json({symbol:"XAG",rows,fetchedAt}):store.get(k.url)?.clone(),
+ put:async(k,r)=>store.set(k.url,r)
+}};
+const db={prepare:()=>({bind:key=>({first:async()=>{
+ reads++;
+ const symbol=key.slice(8,11);
+ const data=key.startsWith("fx-")?{rows:rates,fetchedAt}:{symbol,rows:partial?rows.slice(0,100):rows,fetchedAt};
+ return {payload:JSON.stringify(data),due:now+DAY};
+}})})};
+const env={GOLD_API_KEY:"fixture",MULTI_ASSET_RELEASE_MODE:"live",MULTI_ASSET_HISTORY_SYMBOLS:"XAU,XPT,XPD",COPPER_DB:db};
+const ctx=q=>({env,request:new Request("https://silver-today.com/"+q),waitUntil:()=>{}});
+for(const [route,path] of [[ko,"api/metal-comparison-v535?days=365&currency=KRW"],[ja,"api/jp-comparison-v5392?days=30&currency=USD"],[asset,"api/asset-history-v526?symbol=XPT&currency=KRW&days=365"],[pair,"api/gold-platinum-v529?days=1826"]]){
+ const c=ctx(path),before=reads,first=await route(c),data=await first.json();
+ assert.equal(data.period?.complete,true,path+JSON.stringify(data).slice(0,170));
+ assert.ok(reads>before);
+ const count=reads,hit=await route(c);
+ assert.equal(hit.headers.get("Cache-Control"),"private,no-store");
+ assert.deepEqual(await hit.json(),data);
+ assert.equal(reads,count,path);
+ assert.equal((await route(ctx(path+"&days=30"))).status,400);
+ assert.equal((await route({...c,env:{}})).status,404);
+}
+const page=ctx("wall-street-indicators"),groups=await readImpact(page);
+assert.ok(groups.every(g=>g.rows.length===4&&g.rows.every(r=>r.period)));
+const count=reads;
+assert.deepEqual(await readImpact(page),groups);
+assert.equal(reads,count);
+partial=true;
+const incomplete=ctx("api/metal-comparison-v535?days=90&currency=USD");
+assert.notEqual((await (await ko(incomplete)).json()).state,"complete");
+const prior=reads;
+await ko(incomplete);
+assert.ok(reads>prior);
+assert.equal(calls,0);
+const cache=analysisCache(page,"test");
+cache.save({ok:true},[new Date(now-DAY).toISOString()]);
+assert.equal(await cache.read(),null);
+cache.save({ok:true},[fetchedAt]);
+assert.deepEqual(await cache.read(),{ok:true});
+assert.equal(await analysisCache(page,"test",now+DAY).read(),null);
+assert.equal(await analysisCache({...page,request:new Request("https://preview.silver-price.pages.dev/")},"test").read(),null);
+Date.now=()=>now+120000;
+assert.equal(await cache.read(),null);
+globalThis.caches.default={match:async()=>{throw Error()},put:async()=>{throw Error()}};
+assert.equal(await cache.read(),null);
+cache.save({ok:true},[fetchedAt]);
+console.log("V55.0-22 date, conflict, four API routes, impact, access, expiry, incomplete data and cache failures passed");
