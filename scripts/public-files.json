@@ -1,6 +1,7 @@
 {
   "version": "55.0-08",
   "publicFiles": [
+    "404.html",
     "_headers",
     "_routes.json",
     "about.html",
