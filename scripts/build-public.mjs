@@ -18,7 +18,7 @@ function validPath(p){
   || /^assets\/(?:[^/]+\/)*[^/]+\.(?:png|svg|csv|webp|jpg|jpeg|ico)$/.test(p);
 }
 if(!Array.isArray(paths)||!paths.length||new Set(paths).size!==paths.length||paths.some(p=>!validPath(p)))throw Error("Invalid public-file manifest");
-for(const required of ["index.html","ja/index.html","_headers","_routes.json","robots.txt","ads.txt","sitemap.xml"])if(!paths.includes(required))throw Error("Required public file missing: "+required);
+for(const required of ["404.html","index.html","ja/index.html","_headers","_routes.json","robots.txt","ads.txt","sitemap.xml"])if(!paths.includes(required))throw Error("Required public file missing: "+required);
 const old=await lstat(output).catch(e=>{if(e.code==="ENOENT")return null;throw e});
 if(old&&(!old.isDirectory()||old.isSymbolicLink()))throw Error("Unsafe dist destination");
 const stage=await mkdtemp(resolve(project,".dist-stage-"));

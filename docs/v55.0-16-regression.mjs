@@ -1,0 +1,19 @@
+import assert from "node:assert/strict";
+import {readFileSync} from "node:fs";
+import {responsePolicy} from "../functions/_lib/response-policy-v5509.js";
+const f=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
+let n=0;
+function test(name,fn){fn();n++;console.log("PASS "+name)}
+const response=(url,status=200,type="text/html; charset=utf-8",method="GET")=>responsePolicy(new Request(url,{method}),new Response("example",{status,headers:{"Content-Type":type,"Cache-Control":"public, max-age=600","ETag":"abc"}}));
+const primary="https://silver-today.com";
+test("404 is in public build but not sitemap, ad-free",()=>{const h=f("404.html");assert.ok(JSON.parse(f("scripts/public-files.json")).publicFiles.includes("404.html"));assert.match(f("scripts/build-public.mjs"),/404\.html/);assert.match(h,/noindex,follow/);assert.doesNotMatch(h,/adsbygoogle|adsense|googlesyndication/);assert.doesNotMatch(f("sitemap.xml"),/\/404[<.\/]/)});
+test("native HTML 404 retains status with noindex",()=>{const r=response(primary+"/not-existent",404);assert.equal(r.status,404);assert.equal(r.headers.get("x-robots-tag"),"noindex, follow");assert.match(r.headers.get("cache-control"),/no-store/)});
+test("direct error page never indexes as success including HEAD",()=>{for(const p of ["/404","/404.html","/404/"]){for(const method of ["GET","HEAD"]){const r=response(primary+p,200,"text/html",method);assert.equal(r.status,404);assert.equal(r.headers.get("etag"),null);assert.match(r.headers.get("x-robots-tag"),/noindex/);if(method==="HEAD")assert.equal(r.body,null)}}});
+test("pages.dev alias and branch HTML noindex",()=>{for(const host of ["silver-price.pages.dev","preview-abc.silver-price.pages.dev"]){const r=response("https://"+host+"/");assert.equal(r.status,200);assert.equal(r.headers.get("x-robots-tag"),"noindex, nofollow")}});
+test("primary HTML remains indexable and API unaffected",()=>{assert.equal(response(primary+"/").headers.get("x-robots-tag"),null);const r=response("https://silver-price.pages.dev/api/test",200,"application/json");assert.equal(r.headers.get("x-robots-tag"),null);assert.equal(r.headers.get("cache-control"),"public, max-age=600")});
+const pages=["silver-price-1don","silver-price-100g","silver-price-500g","silver-price-1kg","silver-price-1oz","silver-bar-guide","silver-calculator","silver-vs-gold","fed-silver-gold","silver-risk","wall-street-indicators"];
+test("updated pages have one H1 and distinct titles matching social metadata; self canonical",()=>{const titles=new Set();for(const p of pages){const h=f(p+".html"),title=h.match(/<title>([^<]+)<\/title>/)[1],og=h.match(/<meta property="og:title" content="([^"]+)"/)[1];assert.equal(title,og,p);assert.ok(!titles.has(title));titles.add(title);assert.equal((h.match(/<h1\b/g)||[]).length,1);assert.ok(h.includes('rel="canonical" href="'+primary+'/'+p+'"'));assert.match(h,/<meta name="description" content="[^"]+"/);assert.match(h,/<meta property="og:description" content="[^"]+"/)}});
+test("ratio destination exists and navigation points to it",()=>{assert.match(f("wall-street-indicators.html"),/id="ratio"/);assert.match(f("functions/_lib/brand-shell-v532.js"),/\/wall-street-indicators#ratio/);assert.match(f("index.html"),/\/wall-street-indicators#ratio/)});
+test("calculator offers contextual next tools and gold legacy results held",()=>{const h=f("silver-calculator.html");for(const p of ["/silver-price-1don","/silver-price-100g","/silver-price-500g","/silver-price-1kg","/silver-price-1oz"])assert.ok(h.includes(p));assert.doesNotMatch(f("gold-price.html"),/8\.66억|5\.78억|5\.21억|4\.36억/)});
+test("sitemap has unique URLs, no preview or error route",()=>{const urls=[...f("sitemap.xml").matchAll(/<loc>(.*?)<\/loc>/g)].map(x=>x[1]);assert.equal(new Set(urls).size,urls.length);assert.ok(urls.every(x=>x.startsWith(primary+"/")));assert.ok(!urls.some(x=>/\/404|commodity-monthly-v5515/.test(x)))});
+console.log(n+" checks passed; no production deployment");

@@ -87,7 +87,12 @@ export function responsePolicy(request,response){
    h.set("Cache-Control","public, max-age="+ttl+", must-revalidate"+preserve);
   }
  }
- // Header changes only; preserve response body, status, ETag, encoding, CORS and robots.
- const noBody=method==="HEAD"||[204,205,304].includes(response.status);
- return new Response(noBody?null:response.body,{status:response.status,statusText:response.statusText,headers:h});
+ // Preserve response contracts except explicit preview indexing and direct 404 handling.
+ const direct404=read&&isHTML(type)&&response.status===200&&/^\/404(?:\.html|\/)?$/.test(path);
+ if(isHTML(type)&&/^(?:[a-z0-9-]+\.)?silver-price\.pages\.dev$/.test(url.hostname))h.set("X-Robots-Tag","noindex, nofollow");
+ else if(isHTML(type)&&(direct404||response.status===404))h.set("X-Robots-Tag","noindex, follow");
+ const status=direct404?404:response.status;
+ if(direct404){h.set("Cache-Control","private, no-store");h.delete("ETag");}
+ const noBody=method==="HEAD"||[204,205,304].includes(status);
+ return new Response(noBody?null:response.body,{status,statusText:direct404?"Not Found":response.statusText,headers:h});
 }
