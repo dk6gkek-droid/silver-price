@@ -87,6 +87,26 @@ function prepare(id,input,fxMap,request){
  const meta={source:input.source,benchmark:input.benchmark,unit:input.unit,nativeCurrency:input.currency,fetchedAt:input.fetchedAt,frequency,aggregation};
  return {id,state:rows.length>=2?"observed":"unavailable",reason:rows.length>=2?null:"insufficient_observations",metadata:meta,quality:{...q,unmatchedFx},coverage:coverage(rows,from,to,frequency),rows};
 }
+// Reuse the same validation and daily coverage rules without constructing a
+// ranking or chart for each single-metal FX attribution candidate.
+export function impactWindow(from,to,now){
+ const cache=new Map();
+ return (id,input,fx)=>{
+  const request={ids:[id],from,to,frequency:"daily",aggregation:"daily_average",currency:"KRW",now};
+  validateRequest(request);
+  if(!cache.has(fx)){
+   const parsed=normalizeFx(fx,from,to,now);
+   cache.set(fx,parsed?new Map(parsed.rows.map(r=>[r.period,r.price])):null);
+  }
+  const rates=cache.get(fx);
+  if(!rates)return null;
+  const item=prepare(id,input,rates,request);
+  if(!item.coverage?.complete)return null;
+  const v=metrics(item.rows,"KRW","daily")?.fxDecomposition;
+  if(!v||sampleCommon(item.rows,"daily").some(r=>!positive(r.price/item.rows[0].price*100)))return null;
+  return {period:item.coverage,unmatchedFx:item.quality.unmatchedFx,...v};
+ };
+}
 function metrics(rows,currency,frequency){
  const first=rows[0],end=last(rows);if(rows.length<2)return null;
  let peak=first,worst={pct:0,peakPeriod:first.period,troughPeriod:first.period,peakPrice:first.price};

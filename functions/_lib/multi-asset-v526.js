@@ -9,13 +9,21 @@ export const ASSETS=Object.freeze(Object.fromEntries(SYMBOLS.map(symbol=>[symbol
 export const positive=n=>typeof n==="number"&&Number.isFinite(n)&&n>0;
 export const num=v=>typeof v==="number"||(typeof v==="string"&&v.trim()!==""&&/^[+\-]?(?:\d+(?:\.\d*)?|\.\d+)(?:[eE][+\-]?\d+)?$/.test(v.trim()))?Number(v):NaN;
 export const isoDay=t=>new Date(t).toISOString().slice(0,10);
+const monthLengths=[0,31,28,31,30,31,30,31,31,30,31,30,31];
+function validCalendarDay(d){
+ const m=Number(d.slice(5,7)),day=Number(d.slice(8,10));
+ if(day<1||m<1||m>12)return false;
+ if(m!==2||day!==29)return day<=monthLengths[m];
+ const y=Number(d.slice(0,4));
+ return y%4===0&&(y%100!==0||y%400===0);
+}
 export function dayKey(v){
  if(v==null||v==="")return null;
  if(typeof v==="string"){
   v=v.trim();
   if(/^\d{4}-\d{2}-\d{2}/.test(v)){
-   const d=v.slice(0,10),t=Date.parse(d+"T00:00:00Z");
-   if(!Number.isFinite(t)||isoDay(t)!==d)return null;
+   const d=v.slice(0,10);
+   if(!validCalendarDay(d))return null;
    if(v===d)return d;
    // Only UTC midnight is accepted without an explicit timezone.
    if(/^\d{4}-\d{2}-\d{2}[ T]00:00:00(?:\.0+)?$/.test(v))return d;
@@ -68,7 +76,22 @@ export function quoteView(q,fx){
  if(Object.values(result.krw).some(v=>!positive(v))){result.krw=null;result.fx=null}
  return result;
 }
+// Validation of a shared history payload needs only the count of unambiguous dates.
+export function hasHistory(raw){
+ const seen=new Map();
+ for(const r of raw){
+  if(!r||typeof r!=="object")continue;
+  const date=dayKey(r.day??r.date??r.timestamp??r.time??r.__date),p=num(r.avg_price);
+  if(!date||date<"1900-01-01"||date>"2100-12-31"||!positive(p))continue;
+  if(!seen.has(date))seen.set(date,p);
+  else if(seen.get(date)!==p)seen.set(date,null);
+ }
+ let count=0;
+ for(const value of seen.values())if(value!==null&&++count>=20)return true;
+ return false;
+}
 export function normalizeDaily(raw,from,to){
+ let ordered=true,previous="";
  const map=new Map(),bad=new Set();let invalid=0,duplicates=0,conflicts=0,outOfRange=0;
  for(const r of Array.isArray(raw)?raw:[]){
   if(!r||typeof r!=="object"){invalid++;continue}
@@ -76,10 +99,13 @@ export function normalizeDaily(raw,from,to){
   if(!date||!positive(p)){invalid++;continue}
   if(date<from||date>to){outOfRange++;continue}
   if(map.has(date)){duplicates++;if(map.get(date)!==p&&!bad.has(date)){conflicts++;bad.add(date)}}
-  else map.set(date,p);
+  else {if(date<previous)ordered=false;previous=date;map.set(date,p)}
  }
  for(const d of bad)map.delete(d);
- return {rows:[...map].sort((a,b)=>a[0].localeCompare(b[0])).map(([date,priceUsd])=>({date,priceUsd})),quality:{rawRows:Array.isArray(raw)?raw.length:0,invalid,duplicates,conflictingDays:conflicts,outOfRange}};
+ const rows=[];
+ for(const [date,priceUsd] of map)rows.push({date,priceUsd});
+ if(!ordered)rows.sort((a,b)=>a.date.localeCompare(b.date));
+ return {rows,quality:{rawRows:Array.isArray(raw)?raw.length:0,invalid,duplicates,conflictingDays:conflicts,outOfRange}};
 }
 export function fxMap(raw){
  const map=new Map(),bad=new Set();
