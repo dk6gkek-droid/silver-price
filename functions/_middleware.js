@@ -78,10 +78,13 @@ async function legacyRequest(context){
  const kind=paths.get(url.pathname);
  if(!kind||!response.ok||!response.headers.get("content-type")?.includes("text/html"))return response;
  try{
+  // Overlap independent snapshot reads. Never fetch upstream from HTML.
+  let impact;
+  if(kind==="ratio"){impact=readImpact(context).catch(()=>null)}
   const [current,premium,longterm,history]=await Promise.all([["home","kg","don","hundred","bar","oz","fivehundred","calc"].includes(kind)?readSnapshot(context,"current"):null,["home","kg","bar"].includes(kind)?readPremium(context):null,["home","risk","compare","fed","ratio"].includes(kind)?readSnapshot(context,"longterm"):null,kind==="home"?Promise.all([readHomeHistorySnapshot(context),read("raw-XAG-8500-v36"),read("raw-XAG-v547")]).then(([shared,legacy,newer])=>[shared,legacy?.symbol==="XAG"?legacy:null,newer&&(!Object.hasOwn(newer,"symbol")||newer.symbol==="XAG")?newer:null]):null]);
   const data=build(kind,current,premium,longterm,history);
   if(kind==="home"||kind==="ratio"){try{const rendered=ratioHTML(await readRatio(context,longterm),kind==="ratio");if(rendered)data.html.ratioLive=rendered}catch{}}
-  if(kind==="ratio"){try{const rendered=impactHTML(await readImpact(context));if(rendered)data.html.fxImpactLive=rendered}catch{}}
+  if(kind==="ratio"){try{const rendered=impactHTML(await impact);if(rendered)data.html.fxImpactLive=rendered}catch{}}
   if(!Object.keys(data.values).length&&!Object.keys(data.html).length)return response;
   const rewriter=new HTMLRewriter();
   if(kind==="calc"&&data.values.v){

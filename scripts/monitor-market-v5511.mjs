@@ -61,8 +61,22 @@ export function homeCheck(html){
 async function get(path,fetcher){
  try{
   const r=await fetcher(BASE+path,{redirect:"manual",signal:AbortSignal.timeout(45000),headers:{Accept:"application/json, text/html;q=0.9","User-Agent":"SilverToday-Market-Monitor/55.0.11"}});
-  if(!r.ok)return {status:r.status};
-  const html=path==="/"||path==="/copper-price",type=r.headers.get("content-type")||"";
+  if(!r.ok){
+   // Inspect a bounded error prefix only. Never publish upstream bodies.
+   if(r.status>=500&&r.body){
+    const reader=r.body.getReader();
+    try{
+     let prefix="";
+     while(prefix.length<16384){
+      const {done,value}=await reader.read();if(done)break;
+      prefix+=new TextDecoder().decode(value.subarray(0,16384-prefix.length));
+      if(/(?:error(?: code)?|cf-error-code)[^0-9]{0,50}1102\b|worker exceeded resource limits/i.test(prefix))return {issue:"cloudflare_1102"};
+     }
+    }catch{}finally{reader.cancel().catch(()=>{})}
+   }
+   return {status:r.status};
+  }
+  const html=path==="/"||path==="/copper-price"||path==="/wall-street-indicators",type=r.headers.get("content-type")||"";
   if(!type.includes(html?"text/html":"application/json"))return {issue:"content_type"};
   const reader=r.body?.getReader();if(!reader)return {issue:"body_missing"};
   const decoder=new TextDecoder();let body="",size=0;
@@ -76,7 +90,44 @@ function responseError(resource,r){
  if(r.status===429)return warn(resource,"rate_limited");
  return error(resource,r.status?"http_"+r.status:"response_missing");
 }
-export async function runMonitor({fetcher=fetch,clock=Date.now}={}){
+// Warm existing bounded APIs before rendering the shared indicators.
+const analysisRoutes=[
+ ["longterm","/api/longterm"],
+ ["KRW365","/api/metal-comparison-v535?currency=KRW&days=365"],
+ ["XPT1826","/api/asset-history-v526?symbol=XPT&currency=KRW&days=1826"],
+ ["indicators","/wall-street-indicators"],
+ ["KRW30","/api/metal-comparison-v535?currency=KRW&days=30"],
+ ["JPY30","/api/jp-comparison-v5392?currency=JPY&days=30"],
+ ["JPY365","/api/jp-comparison-v5392?currency=JPY&days=365"],
+ ["XPT365","/api/asset-history-v526?symbol=XPT&currency=KRW&days=365"],
+ ["gold_platinum","/api/gold-platinum-v529?days=7305"]
+];
+export function analysisCheck(name,d,now){
+ if(name==="indicators"){
+  if(typeof d!=="string"||!d.includes("마지막 공통 관측일 금은비")||!d.includes("최근 30일 원화 가격 변화"))return error(name,"missing_analysis");
+  if(d.includes("data-impact-fallback"))return warn(name,"last_good_snapshot");
+  if((d.match(/환율 없는 가격일/g)||[]).length!==16)return warn(name,"partial_impact");
+  const dates=[...d.matchAll(/(\d{4}-\d\d-\d\d) ~ (\d{4}-\d\d-\d\d)<br>\d+일/g)].map(m=>m[2]);
+  if(dates.length!==16||dates.some(v=>day(v,now)===null))return error(name,"invalid_dates");
+  return new Set(dates).size>1||dates[0]!==new Date(now-DAY).toISOString().slice(0,10)?warn(name,"impact_date_lag"):ok(name,"rendered");
+ }
+ const long=name==="longterm",pair=name==="gold_platinum",asset=name.startsWith("XPT");
+ const p=long?d?.metrics?.[20]?.period:d?.period;
+ const t=stamp(d?.generatedAt,now),end=day(p?.actualTo,now);
+ if(t===null||end===null||!Number.isInteger(p.observations)||p.observations<2||end>=Math.floor(now/DAY)*DAY)return error(name,"invalid_period");
+ if(!long){
+  const days=pair?7305:Number(name.slice(3)),currency=pair?"USD":asset?"KRW":name.slice(0,3);
+  if(d.currency!==currency||!Array.isArray(d.points)||!d.points.length||d.points.at(-1)?.date!==p.actualTo||
+     (asset?d.symbol!=="XPT":pair?!good(d.latest?.ratioPct):d.days!==days||d.assets?.length!==4))return error(name,"invalid_analysis");
+  if(!p.complete||(!pair&&!asset&&d.state!=="complete"))return warn(name,"partial");
+  if(now-t>10*60000||p.requestedTo!==new Date(now-DAY).toISOString().slice(0,10)||p.requestedFrom!==new Date(now-days*DAY).toISOString().slice(0,10))return error(name,"outdated_window");
+ }
+ const extra={observations:p.observations};
+ if(long&&(d.finalCache==="stale"||now-t>2*DAY))return warn(name,"longterm_refresh_pending",extra);
+ if(asset&&(d.dataStatus?.fx==="stale"||d.dataStatus?.price==="stale")||d.fxSaved||(Array.isArray(d.statuses)&&d.statuses.some(s=>s?.saved)))return warn(name,"saved_source",extra);
+ return end<Math.floor(now/DAY)*DAY-DAY?warn(name,"last_observation_lag",extra):ok(name,"complete",extra);
+}
+export async function runMonitor({fetcher=fetch,clock=Date.now,analysis=false}={}){
  const results=[],probe=async(resource,path,validate)=>{const r=await get(path,fetcher);return r.data!==undefined?validate(r.data,r.headers,clock()):responseError(resource,r)};
  // Check public release gate first; do not probe disabled precious-metal endpoints.
  const release=await get("/release-info.json",fetcher);
@@ -91,6 +142,11 @@ export async function runMonitor({fetcher=fetch,clock=Date.now}={}){
   results.push(hg.status===404?warn("HG","not_public_or_missing"):hg.data!==undefined?copperCheck(hg.data):responseError("HG",hg));
  }else for(const s of ["XAU","XPT","XPD","HG"])results.push(warn(s,"not_checked_release_gate"));
  results.push(await probe("home_html","/",homeCheck));
+ if(analysis&&mode==="live"){
+  for(const [name,path] of analysisRoutes){
+   results.push(await probe(name,path,(d,h,now)=>analysisCheck(name,d,now)));
+  }
+ }
  const status=results.some(x=>x.status==="error")?"error":results.some(x=>x.status==="warning")?"warning":"ok";
  return {checkedAt:new Date(clock()).toISOString(),status,results};
 }
@@ -98,7 +154,7 @@ export function summary(report){
  return ["# SilverToday market health",report.checkedAt+" UTC · "+report.status,"","| Resource | Status | Code | Quote age h | Cache age h | FX age d | Observations |","|---|---|---|---:|---:|---:|---:|",...report.results.map(x=>[x.resource,x.status,x.code,x.quoteAgeHours??"—",x.cacheAgeHours??"—",x.fxAgeDays??"—",x.observations??"—"].join(" | ").replace(/^/,"| ").concat(" |")),"","Old observations can be caused by market closures; warnings are not proof of upstream outage. No raw provider response or credentials are recorded.",""].join("\n");
 }
 if(process.argv[1]&&import.meta.url===pathToFileURL(process.argv[1]).href){
- const report=await runMonitor();console.log(summary(report));
+ const report=await runMonitor({analysis:process.argv.includes("--analysis")});console.log(summary(report));
  if(process.env.GITHUB_STEP_SUMMARY)appendFileSync(process.env.GITHUB_STEP_SUMMARY,summary(report));
  for(const x of report.results)if(x.status!=="ok")console.log("::"+(x.status==="error"?"error":"warning")+"::"+x.resource+" "+x.code);
  if(report.status==="error")process.exitCode=1;

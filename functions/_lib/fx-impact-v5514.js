@@ -1,10 +1,11 @@
+import {storedImpact,persistImpact,PERIODS24,METALS24} from "./impact-store-v5524.js";
 import {analysisCache} from "./analysis-cache-v5522.js";
 // V55.0-14: derived reference-price attribution, using existing caches only.
 import {DAY,windowDates} from "./multi-asset-v526.js";
 import {impactWindow,adaptGoldSnapshot,adaptKrwSnapshot} from "./commodity-engine-v550.js";
 import {releaseMode} from "./release-config-v531.js";
-const IDS=["XAG","XAU","XPT","XPD"];
-export const WINDOWS=[30,90,365,1826];
+const IDS=METALS24;
+export const WINDOWS=PERIODS24;
 const LABEL={XAG:"은",XAU:"금",XPT:"백금",XPD:"팔라듐"};
 const PERIOD={30:"30일",90:"90일",365:"1년",1826:"5년"};
 const safeParse=(text,max)=>typeof text==="string"&&text.length<=max?JSON.parse(text):null;
@@ -64,9 +65,17 @@ export async function readImpact(c,now=Date.now()){
  const ids=releaseMode(c)==="live"?IDS:["XAG"];
  const cache=analysisCache(c,"impact-"+ids.length,now),hit=await cache.read();
  if(hit)return hit;
+ const shared=ids===IDS&&c.request.method==="GET"&&new URL(c.request.url).protocol==="https:";
+ const saved=shared?await storedImpact(db,now):null;
+ if(saved&&now-saved.at<45*60000&&saved.groups[0].to===windowDates(30,now).to)return saved.groups;
+ const previous=()=>saved.groups.map(g=>({...g,fallbackAt:new Date(saved.at).toISOString()}));
+ // Silver raw history is regional. Avoid rebuilding 12 other rows if a full
+ // replacement is impossible and a verified result is already available.
+ const silver=Promise.all([edgeRead("XAG","v547"),edgeRead("XAG","8500-v36")]);
+ if(saved&&!(await silver).some(Boolean))return previous();
  const [metalResults,fx]=await Promise.all([
   Promise.all(ids.map(async id=>{
-   const sources=id==="XAG"?[edgeRead(id,"v547"),edgeRead(id,"8500-v36")]:
+   const sources=id==="XAG"?await silver:
     [dbRead(db,"metal_cache_v531","history-"+id),...(id==="XAU"?[edgeRead(id,"v547")]:id==="XPT"?[dbRead(db,"metal_pt_cache_v5321","history-XPT-365")]:[])];
    return [id,(await Promise.all(sources)).filter(Boolean)];
   })),
@@ -74,7 +83,15 @@ export async function readImpact(c,now=Date.now()){
  ]);
  const groups=calculateImpact({metals:Object.fromEntries(metalResults),fx:fx.filter(Boolean),ids,now});
  const rows=groups.flatMap(g=>g.rows);
- if(rows.every(r=>r.period))cache.save(groups,rows.flatMap(r=>[r.metalAt,r.fxAt]));
+ const complete=rows.every(r=>r.period);
+ // Never replace a newer observation with an older endpoint or mix windows.
+ if(saved&&(!complete||groups.some((g,i)=>g.rows.some((r,j)=>r.period.actualTo<saved.groups[i].rows[j].period.actualTo)))){
+  return previous();
+ }
+ if(complete){
+  cache.save(groups,rows.flatMap(r=>[r.metalAt,r.fxAt]));
+  if(shared)persistImpact(c,{groups,at:now});
+ }
  return groups;
 }
 function table(group){
@@ -88,6 +105,7 @@ function table(group){
 export function impactHTML(groups){
  if(!Array.isArray(groups)||!groups.some(g=>g.rows.some(r=>r.period)))return "";
  const first=groups.find(g=>g.days===30);
- return '<div class="ratio-chart-card"><h3>최근 30일 원화 가격 변화</h3>'+table(first)+groups.filter(g=>g.days!==30).map(g=>'<details><summary>'+PERIOD[g.days]+' 기여도 보기</summary>'+table(g)+'</details>').join("")+
+ const note=first.fallbackAt?'<p class="muted" data-impact-fallback="1">갱신 자료가 부족해 이전 검증 결과를 표시합니다. 계산 시각 '+stamp(first.fallbackAt)+' · 아래 실제 관측일을 확인하세요.</p>':"";
+ return note+'<div class="ratio-chart-card"><h3>최근 30일 원화 가격 변화</h3>'+table(first)+groups.filter(g=>g.days!==30).map(g=>'<details><summary>'+PERIOD[g.days]+' 기여도 보기</summary>'+table(g)+'</details>').join("")+
  '<p class="source">Gold API USD 일별 평균 · Frankfurter USD/KRW 일별 참고환율(공급처 혼합값) · Silver Today 자체 계산. 금속별로 관측일이 다를 수 있어 순위를 제공하지 않습니다. 과거 참고가격 변동의 산술 분해이며 시장의 인과관계, 실물 구매가 또는 수익률 예측이 아닙니다.</p></div>';
 }
