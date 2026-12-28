@@ -1,4 +1,4 @@
-const API={current:"/api/current?v=547",history:"/api/history",longterm:"/api/longterm?v=547",premium:"/api/premium?v=547"};
+const API={current:"/api/current?v=547",history:"/api/home-history-v5510",longterm:"/api/longterm?v=547",premium:"/api/premium?v=547"};
 const state={xag:null,fx:null,quote:null,hist:[],historyModel:null,historyModule:null,longterm:null}; const OZ=31.1034768;
 const $=id=>document.getElementById(id); const won=n=>Number.isFinite(n)?Math.round(n).toLocaleString("ko-KR")+"원":"—";
 const pct=n=>Number.isFinite(n)?`${n>=0?"+":""}${n.toFixed(2)}%`:"—";
@@ -14,7 +14,7 @@ function readLocal(k,maxAge){try{const x=JSON.parse(localStorage.getItem(k)||"nu
 async function get(u){const bounded=u.startsWith(API.history)||u===API.current,controller=bounded?new AbortController():null,timer=controller?setTimeout(()=>controller.abort(),35000):null;try{const r=await fetch(u,{cache:"no-store",...(controller?{signal:controller.signal}:{})});if(!r.ok)throw new Error(r.status);const d=await r.json();if(u.startsWith(API.history)&&Array.isArray(d)&&r.headers.get("X-Silver-Cache-State")==="stale")Object.defineProperty(d,"snapshotStatus",{value:"saved"});return d}finally{if(timer)clearTimeout(timer)}}
 async function getStable(u,key,maxAge,validate=()=>true){try{const d=await get(u);if(!validate(d))throw Error("invalid data");saveLocal(key,d);return {d,stale:d?.snapshotStatus==="saved"||d?.finalCache==="stale"}}catch(e){const d=readLocal(key,maxAge);if(d&&validate(d))return {d,stale:true};throw e}}
 async function load(){
- const histJob=getStable(API.history+"?days=380","st_history_v5507",7*24*60*60*1000,d=>Array.isArray(d)&&d.length>=2).catch(()=>null);
+ const histJob=getStable(API.history,"st_history_v5507",7*24*60*60*1000,d=>Array.isArray(d)&&d.length>=2).catch(()=>null);
  const initial=window.STUnitPending;if(STQuote.current(initial)){state.xag=initial.xagUsd;state.fx=initial.usdKrw;state.quote=initial;render()}
  try{
    const {d,stale}=await getStable(API.current,"st_current_v494",6*60*60*1000,STQuote.current);
