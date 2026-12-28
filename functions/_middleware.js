@@ -68,7 +68,7 @@ export function build(kind,current,premium,longterm,history){
    }
   }
  }
- return {values,html,styles,addNote};
+ return {values,html,styles,addNote,rawPremium:values.premiumModeBadge?premium:null};
 }
 async function legacyRequest(context){
  const request=context.request,url=new URL(request.url);
@@ -88,7 +88,10 @@ async function legacyRequest(context){
    const rate=current.xagUsd*current.usdKrw/31.1034768;
    rewriter.on("#v",{element(e){e.setAttribute("data-rate",String(rate))}});
   }
-  if(kind==="home"&&data.values.premiumModeBadge){rewriter.on("#premiumModeBadge, #premiumHeroStatus",{element(e){e.setAttribute("data-mode",premium.mode)}});}
+  if(kind==="home"&&data.values.premiumModeBadge){for(const [id,key] of [["premiumIntl","theoretical1kg"],["premiumKbBuy","customerBuy"]]){
+   rewriter.on("#"+id,{element(e){e.setAttribute("data-price",String(data.rawPremium[key]))}});
+  }
+  rewriter.on("#premiumModeBadge, #premiumHeroStatus",{element(e){e.setAttribute("data-mode",premium.mode)}});}
   for(const [id,value] of Object.entries(data.values))rewriter.on("#"+id,{element(e){e.setInnerContent(value)}});
   for(const [id,value] of Object.entries(data.styles))rewriter.on("#"+id,{element(e){e.setAttribute("style",value)}});
   for(const [id,value] of Object.entries(data.html))rewriter.on("#"+id,{element(e){e.setInnerContent(value,{html:true})}});

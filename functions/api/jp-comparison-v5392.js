@@ -1,3 +1,4 @@
+import {rememberComparison} from "../_lib/comparison-initial-v5519.js";
 import {assetHost,PRECIOUS} from "../_lib/release-config-v531.js";
 import {getRaw} from "./history.js";
 import {getPreviewRaw} from "../_lib/preview-data-v529r.js";
@@ -18,6 +19,8 @@ export async function onRequestGet(c){
   const settled=await Promise.allSettled([...COMPARE_METALS.map(s=>s==="XAG"?getRaw("XAG",c.env,c,86400):getPreviewRaw(s,c,days)),currency==="JPY"?getJpyHistory(c,days):Promise.resolve(null)]);
   const raw=Object.fromEntries(COMPARE_METALS.map((s,i)=>[s,settled[i].status==="fulfilled"?settled[i].value:null])),fx=settled[4].status==="fulfilled"?settled[4].value:null;
   const now=Date.now(),{from,to}=windowDates(days,now);
-  return reply(buildJpComparison(raw,fx,currency,from,to,days,now));
+  const result=buildJpComparison(raw,fx,currency,from,to,days,now);
+  rememberComparison(c,result);
+  return reply(result);
  }catch{return reply({error:"comparison_unavailable"},503)}
 }

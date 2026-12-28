@@ -36,7 +36,28 @@ export async function sharedMetal(db,name,ttl,check,load,clock=Date.now,tokenFac
  // Cold followers read the lock owner's result without claiming or calling upstream.
  const waitForOwner=async row=>{
   let t=clock();
-  if(row?.due>t||safe(check,parse(row?.payload),t)||!(row?.lock_until>t))return view(row,t);
+  if(row?.due>t||!(row?.lock_until>t))return view(row,t);
+  if(safe(check,parse(row?.payload),t)){
+   // A concurrent detail/comparison request may already be updating yesterday's data.
+   // Give that owner a bounded head start, never claim its lock or start a second fetch.
+   if(source==="history"||fxHistory||name.startsWith("fx-jpy-history-")){
+    const fallback=row;
+    for(const delay of [250,750]){
+     try{
+      await pause(delay);
+      const primary=typeof db.withSession==="function"?db.withSession("first-primary"):db;
+      const latest=await q(primary,sql(SELECT),name).first();
+      t=clock();
+      if(latest?.due>t||!(latest?.lock_until>t)){
+       if(safe(check,parse(latest?.payload),t))return view(latest,t);
+       break;
+      }
+     }catch{break}
+    }
+    return view(fallback,clock());
+   }
+   return view(row,t);
+  }
   const delays=source==="spot"||name==="fx-usd-krw"||name==="fx-usd-jpy"?[250,750,1500,2500,3000,4000]:[500,1500,3000,5000,6000];
   for(const ms of delays){
    await pause(ms);
