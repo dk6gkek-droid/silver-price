@@ -1,7 +1,7 @@
 // Defence in depth: block nonpublic repository paths before any legacy asset/API handler.
 // No special exemption for preview hosts. Never disclose an existing private path.
-const PRIVATE=new Set(["apgujeong-samsung-gold-silver-2014-2026h1.csv","v46-comparison-source-data.csv","gold-silver-ratio-20y-v49.svg","gold-silver-ratio-20y.png","gold-silver-ratio-20y.csv","pictures","screenshots","docs","sql","scripts","functions","dist","node_modules","desktop.ini","thumbs.db","_headers","_routes.json","_redirects"]);
-const INTERNAL_EXT=/\.(?:md|markdown|mjs|cjs|sql|ini|toml|log|bak|zip|7z|tar|gz|pem|key|p12|pfx|ps1|cmd|bat|sh)$/i;
+const PRIVATE=new Set(["apgujeong-samsung-gold-silver-2014-2026h1.csv","v46-comparison-source-data.csv","gold-silver-ratio-20y-v49.svg","gold-silver-ratio-20y.png","gold-silver-ratio-20y.csv","private-data","pictures","screenshots","docs","sql","scripts","functions","dist","node_modules","desktop.ini","thumbs.db","_headers","_routes.json","_redirects"]);
+const INTERNAL_EXT=/\.(?:md|markdown|mjs|cjs|py|xlsx|sql|ini|toml|log|bak|zip|7z|tar|gz|pem|key|p12|pfx|ps1|cmd|bat|sh)$/i;
 export function blockedPrivatePath(path){
  if(typeof path!=="string"||!path.startsWith("/"))return true;
  let p=path;

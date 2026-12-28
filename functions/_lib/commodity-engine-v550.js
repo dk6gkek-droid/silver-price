@@ -7,7 +7,7 @@ export const CATALOG=Object.freeze(Object.fromEntries([
  ["XPT","precious","troy oz","existing"],["XPD","precious","troy oz","existing"],
  ["HG","industrial","lb","rights_hold"],["AL","industrial","metric ton","candidate"],
  ["NI","industrial","metric ton","candidate"],["ZN","industrial","metric ton","candidate"],
- ["WTI","energy","barrel","candidate"],["BRENT","energy","barrel","candidate"],
+ ["OIL_AVG","energy","barrel","candidate"],["WTI","energy","barrel","candidate"],["BRENT","energy","barrel","candidate"],
  ["HENRY_HUB","energy","MMBtu","candidate"]
 ].map(([id,category,unit,stage])=>[id,Object.freeze({id,category,unit,stage})])));
 export const RULES=Object.freeze({minCalendarCoverage:.60,maxBoundaryDays:7,maxGapDays:14,maxRows:10000,maxAssets:12,maxDailyDays:8500,maxMonths:300,maxCacheAgeDays:7});
