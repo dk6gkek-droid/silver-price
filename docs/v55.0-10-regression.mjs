@@ -68,7 +68,7 @@ await fixture("expired or incomplete observations are not exposed even if cached
 await fixture("integration links dedicated endpoint, array API preserved, no public SQL",()=>{
  const file=p=>readFileSync(new URL("../"+p,import.meta.url),"utf8");
  assert.match(file("app-v31.js"),/history:"\/api\/home-history-v5510"/);
- assert.match(file("index.html"),/app-v31.js\?v=5510/);
+ assert.match(file("index.html"),/app-v31.js\?v=5520/);
  assert.match(file("functions/_middleware.js"),/readHomeHistorySnapshot\(context\)/);
  assert.match(file("functions/api/history.js"),/RAW_DAYS = 8500/);
  assert.match(file("functions/api/home-history-v5510.js"),/Response.json\(snapshot.rows/);

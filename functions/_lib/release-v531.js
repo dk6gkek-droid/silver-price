@@ -1,3 +1,4 @@
+import {initialComparison} from "./comparison-initial-v5519.js";
 import {METALS,releaseMode,normalizedPath,copperAllowed,visibleMetals} from "./release-config-v531.js";
 import {isLegacyKo,applyShell} from "./brand-shell-v532.js";
 import {applyInitialQuote} from "./initial-quote-v5341.js";
@@ -49,6 +50,7 @@ export async function releaseRequest(c,legacy){
  if(!r.headers.get("content-type")?.includes("text/html"))return r;
  if(jpInvestment(p)||jpCalculator(p)||jpComparison(p)||jpSymbol(p)){
   const rw=new HTMLRewriter();applyJpNavigation(rw,p,true,publicJp);applyJpSeo(rw,p,publicJp);
+  if(jpComparison(p))await initialComparison(rw,c,"JPY");
   if(jpCalculator(p))await applyJpCalculator(rw,c);
   else if(jpSymbol(p))await applyJpQuote(rw,c,jpSymbol(p));
   return transform(r,rw,publicJp?null:"noindex, nofollow");
@@ -63,6 +65,7 @@ export async function releaseRequest(c,legacy){
   applyShell(rw,p,metals,mode,true);applyKoAlternates(rw,p,publicJp);
   // Cache-only, same content for all visitors and crawlers; fail open to original placeholders.
   await applyInitialQuote(rw,c,p);
+  if(p==="/metal-comparison")await initialComparison(rw,c,"KRW");
   if(p==="/metal-calculator")await applyCalculator(rw,c);
   if(live||mode==="preview"){linkCalculator(rw,p);linkInvestment(rw,p)}
   rw.on('meta[name="robots"]',{element(e){e.setAttribute("content",live?"index,follow":"noindex,nofollow")}});

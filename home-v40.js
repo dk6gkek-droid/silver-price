@@ -8,13 +8,17 @@
   const parseWon=v=>{const cleaned=String(v||"").replace(/[^0-9.-]/g,"");if(!/[0-9]/.test(cleaned))return null;const n=Number(cleaned);return Number.isFinite(n)?n:null};
   const fmtWon=n=>Number.isFinite(n)?Math.round(n).toLocaleString("ko-KR")+"원":"—";
   const fmtUsd=n=>Number.isFinite(n)?"$"+n.toFixed(2):"—";
-  const fmtPct=n=>Number.isFinite(n)?`${n>=0?"+":""}${n.toFixed(1)}%`:"—";
+  const fmtPct=n=>Number.isFinite(n)?`${n>=0?"+":""}${n.toFixed(2)}%`:"—";
   const clamp=(n,a,b)=>Math.max(a,Math.min(b,n));
 
+  function originalPrice(id){
+    const raw=Number(byId(id)?.dataset.price);
+    return Number.isFinite(raw)&&raw>0?raw:parseWon(text(id));
+  }
   function renderHeroPremium(){
     const prem=parseNum(text("premiumPct"));
-    const intl=parseWon(text("premiumIntl"));
-    const buy=parseWon(text("premiumKbBuy"));
+    const intl=originalPrice("premiumIntl");
+    const buy=originalPrice("premiumKbBuy");
     const kbLabel=text("premiumKbLabel");
     const box=byId("todayPremiumBox");
     const snap=byId("snapshotText");
@@ -80,10 +84,10 @@
   }
 
   function renderCost(){
-    let intl=parseWon(text("premiumIntl"));
+    let intl=originalPrice("premiumIntl");
     if(!Number.isFinite(intl)){try{if(typeof pg==="function"){const g=pg();if(Number.isFinite(g)&&g>0)intl=g*1000}}catch(e){}}
     const vat=Number.isFinite(intl)?intl*1.10:null;
-    const real=parseWon(text("premiumKbBuy"));
+    const real=originalPrice("premiumKbBuy");
     set("costIntl",fmtWon(intl));set("costVat",fmtWon(vat));set("costReal",fmtWon(real));
     set("costRealLabel",text("premiumKbLabel")||"KB 구매가 비교");
     const vals=[intl,vat,real].filter(Number.isFinite);if(!vals.length)return;

@@ -53,6 +53,9 @@ async function loadPremium(){
  try{
   const d=STQuote.premium(await get(API.premium),state.quote),l=STQuote.labels(d);
   const set=(id,v)=>{if($(id))$(id).textContent=v};
+  for(const [id,value] of [["premiumIntl",d.theoretical1kg],["premiumKbBuy",d.customerBuy]]){
+    if($(id))$(id).dataset.price=String(value);
+  }
   set("premiumIntl",won(d.theoretical1kg));set("premiumKbBuy",won(d.customerBuy));set("premiumPct",pct(d.premiumPct));
   set("premiumKbLabel",l.buy);set("premiumKbSell",won(d.customerSell));set("premiumSellLabel",l.sell);set("premiumBasisLabel",l.basis);set("costBasisLabel",l.cost);
   set("premiumHeroLabel",l.actual?"실버바 1kg 고시 구매비용 차이":"실버바 1kg 예상 추가 비용");set("premiumHeroRule",l.rule);const modeText=l.actual?"은행 고시"+(d.snapshotStatus==="saved"?" · 최근 저장값":""):"은행 고시 미확인 · 예상값";set("premiumHeroStatus",modeText);set("premiumModeBadge",l.actual?modeText:"은행 고시 미확인 · 거래조건 기준 예상값");for(const id of ["premiumHeroStatus","premiumModeBadge"])if($(id))$(id).dataset.mode=d.mode;set("premiumSource",l.source);
