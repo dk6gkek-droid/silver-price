@@ -53,6 +53,7 @@ const CODE=new Set([
  "/platinum-price-v529.js",
  "/price-display-v494.js",
  "/styles.css",
+ "/quote-check-v5528.js",
  "/unit-tools-v496.js"
 ]);
 const IMAGE=new Set([
