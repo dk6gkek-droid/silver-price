@@ -104,7 +104,9 @@ const analysisRoutes=[
 ];
 export function analysisCheck(name,d,now){
  if(name==="indicators"){
-  if(typeof d!=="string"||!d.includes("마지막 공통 관측일 금은비")||!d.includes("최근 30일 원화 가격 변화"))return error(name,"missing_analysis");
+  const ratio=typeof d==="string"&&d.includes("마지막 공통 관측일 금은비");
+  const impact=typeof d==="string"&&d.includes("최근 30일 원화 가격 변화");
+  if(!ratio||!impact)return error(name,ratio?"missing_impact":impact?"missing_ratio":"missing_analysis");
   if(d.includes("data-impact-fallback"))return warn(name,"last_good_snapshot");
   if((d.match(/환율 없는 가격일/g)||[]).length!==16)return warn(name,"partial_impact");
   const dates=[...d.matchAll(/(\d{4}-\d\d-\d\d) ~ (\d{4}-\d\d-\d\d)<br>\d+일/g)].map(m=>m[2]);
@@ -113,6 +115,11 @@ export function analysisCheck(name,d,now){
  }
  const long=name==="longterm",pair=name==="gold_platinum",asset=name.startsWith("XPT");
  const p=long?d?.metrics?.[20]?.period:d?.period;
+ if(name==="KRW365"&&d?.state==="unavailable"){
+  if(d.fxAvailable===false)return error(name,"fx_unavailable");
+  const missing=["XAG","XAU","XPT","XPD"].find(id=>Array.isArray(d.statuses)&&d.statuses.some(s=>s?.symbol===id&&s.available===false));
+  if(missing)return error(name,"missing_"+missing);
+ }
  const t=stamp(d?.generatedAt,now),end=day(p?.actualTo,now);
  if(t===null||end===null||!Number.isInteger(p.observations)||p.observations<2||end>=Math.floor(now/DAY)*DAY)return error(name,"invalid_period");
  if(!long){
@@ -143,8 +150,16 @@ export async function runMonitor({fetcher=fetch,clock=Date.now,analysis=false}={
  }else for(const s of ["XAU","XPT","XPD","HG"])results.push(warn(s,"not_checked_release_gate"));
  results.push(await probe("home_html","/",homeCheck));
  if(analysis&&mode==="live"){
+  let retryIndex;
   for(const [name,path] of analysisRoutes){
+   if(name==="indicators")retryIndex=results.length;
    results.push(await probe(name,path,(d,h,now)=>analysisCheck(name,d,now)));
+  }
+  // Recheck only missing HTML after the remaining API probes. Never retry a provider.
+  const first=results[retryIndex];
+  if(first&&["missing_analysis","missing_ratio","missing_impact"].includes(first.code)){
+   const second=await probe("indicators","/wall-street-indicators",(d,h,n)=>analysisCheck("indicators",d,n));
+   results[retryIndex]=second.status==="error"?second:warn("indicators",first.code+"_then_"+second.code);
   }
  }
  const status=results.some(x=>x.status==="error")?"error":results.some(x=>x.status==="warning")?"warning":"ok";
