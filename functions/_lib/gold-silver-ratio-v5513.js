@@ -1,4 +1,6 @@
 // Original analysis of paired UTC daily average reference prices, never intraday or year-end closes.
+import {readHomeHistorySnapshot} from "./home-history-cache-v5510.js";
+import {releaseMode} from "./release-config-v531.js";
 import {DAY,dayKey,isoDay,positive} from "./multi-asset-v526.js";
 import {normalizeHistory} from "./longterm-quality-v547.js";
 export const YEARS=[1,5,10,20];
@@ -69,6 +71,23 @@ export async function readRatio(c,longterm,now=Date.now()){
   if(p?.symbol!=null&&p.symbol!==s||!Number.isFinite(t)||t>now+600000||now-t>2*DAY||!Array.isArray(p.rows)||p.rows.length>10000)continue;
   const {from,to}=dates(20,now);return normalizeHistory(p.rows,from,to);
  }catch{}}return null};
- const [s,g]=await Promise.all([load("XAG"),load("XAU")]);if(!s||!g)return null;
- try{return buildRatio(s,g,now)}catch{return null}
+ const [s,g]=await Promise.all([load("XAG"),load("XAU")]);
+ const direct=s&&g&&buildRatio(s,g,now);
+ if(direct||releaseMode(c)!=="live")return direct||null;
+ // Cold region: use the shared daily means, without claiming longer coverage.
+ try{
+  const [silver,row]=await Promise.all([
+   readHomeHistorySnapshot(c,now),
+   c.env.COPPER_DB.prepare("SELECT payload FROM metal_cache_v531 WHERE resource=?1").bind("history-XAU").first()
+  ]);
+  const {from,to}=dates(1,now);
+  const normalize=(raw,id)=>{
+   const t=Date.parse(raw?.fetchedAt);
+   if(raw?.symbol!==id||!Number.isFinite(t)||t>now+600000||now-t>2*DAY||
+      !Array.isArray(raw.rows)||raw.rows.length>10000)return null;
+   return normalizeHistory(raw.rows,from,to);
+  };
+  const a=s||normalize(silver,"XAG"),b=g||normalize(row?.payload?.length<=1200000?JSON.parse(row.payload):null,"XAU");
+  return a&&b?buildRatio(a,b,now):null;
+ }catch{return null}
 }

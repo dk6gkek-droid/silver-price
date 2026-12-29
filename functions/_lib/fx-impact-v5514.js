@@ -1,3 +1,4 @@
+import {readHomeHistorySnapshot} from "./home-history-cache-v5510.js";
 import {storedImpact,persistImpact,PERIODS24,METALS24} from "./impact-store-v5524.js";
 import {analysisCache} from "./analysis-cache-v5522.js";
 // V55.0-14: derived reference-price attribution, using existing caches only.
@@ -72,10 +73,14 @@ export async function readImpact(c,now=Date.now()){
  // Silver raw history is regional. Avoid rebuilding 12 other rows if a full
  // replacement is impossible and a verified result is already available.
  const silver=Promise.all([edgeRead("XAG","v547"),edgeRead("XAG","8500-v36")]);
- if(saved&&!(await silver).some(Boolean))return previous();
+ const silverSources=await silver;
+ if(!silverSources.some(Boolean)){
+  if(saved)return previous();
+  if(shared)silverSources.push(await readHomeHistorySnapshot(c,now));
+ }
  const [metalResults,fx]=await Promise.all([
   Promise.all(ids.map(async id=>{
-   const sources=id==="XAG"?await silver:
+   const sources=id==="XAG"?silverSources:
     [dbRead(db,"metal_cache_v531","history-"+id),...(id==="XAU"?[edgeRead(id,"v547")]:id==="XPT"?[dbRead(db,"metal_pt_cache_v5321","history-XPT-365")]:[])];
    return [id,(await Promise.all(sources)).filter(Boolean)];
   })),
