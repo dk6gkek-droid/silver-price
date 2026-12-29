@@ -54,9 +54,9 @@
       const momentum=month>=5?"최근 한 달 상승폭이 큰 편입니다":month<=-5?"최근 한 달 조정폭이 큰 편입니다":month>0?"최근 한 달 완만한 상승 흐름입니다":month<0?"최근 한 달 완만한 하락 흐름입니다":"최근 한 달 큰 방향 변화는 제한적입니다";
       const kbLabel=text("premiumKbLabel");
       const priceWord=kbLabel.includes("예상")?"실버바 예상 구매가는":"KB 고시 구매가는";
-      sent.textContent=`${momentum}. ${priceWord} 비교 기준가격보다 ${Math.abs(prem).toFixed(1)}% ${prem>=0?"높게":"낮게"} 표시되고 있습니다.`;
+      sent.textContent=`${momentum}. ${priceWord} ${text("premiumPctBasis")} ${Math.abs(prem).toFixed(1)}% ${prem>=0?"높게":"낮게"} 표시되고 있습니다.`;
     }
-    set("checkPremium",Number.isFinite(prem)?`${text("premiumKbLabel").includes("예상")?"예상 ":"고시 "}1kg 구매비용 차이 ${fmtPct(prem)}`:"KB 가격 확인 중");
+    set("checkPremium",Number.isFinite(prem)?`${text("premiumPctBasis")} ${fmtPct(prem)}`:"KB 가격 확인 중");
   }
 
   function renderRange(){
@@ -109,7 +109,7 @@
     unit.dispatchEvent(new Event('change',{bubbles:true}));amount.dispatchEvent(new Event('input',{bubbles:true}));
     document.querySelectorAll('.calc-presets button').forEach(x=>x.classList.toggle('active',x===btn));
   }));
-  const watched=['priceDonHero','price1kg','change1m','premiumPct','premiumIntl','premiumKbBuy','premiumKbLabel','mdd20'];
+  const watched=['priceDonHero','price1kg','change1m','premiumPctBasis','premiumPct','premiumIntl','premiumKbBuy','premiumKbLabel','mdd20'];
   const obs=new MutationObserver(()=>renderAll());watched.forEach(id=>{const el=byId(id);if(el)obs.observe(el,{childList:true,subtree:true,characterData:true})});
   renderAll();let tries=0;const timer=setInterval(()=>{renderAll();if(++tries>30)clearInterval(timer)},700);
 })();

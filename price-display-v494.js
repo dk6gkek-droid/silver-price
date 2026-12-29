@@ -14,10 +14,12 @@ function premium(d,c){
  }
  return {...d,premiumPct:(d.customerBuy/d.theoretical1kg-1)*100,roundTripGapPct:(1-d.customerSell/d.customerBuy)*100};
 }
+const fxWon=n=>n.toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2})+"원";
+const costBasis=d=>new Date(Date.parse(d.quoteAt)+9*3600000).toISOString().slice(5,10).replace("-","/")+(d.mode==="actual"?" KB 고시 기준가 대비":" 국제 환산가 대비 · 예상");
 function labels(d){
  const actual=d.mode==="actual";
- return {actual,buy:actual?"KB 고시 구매가":"KB 거래조건 기준 예상 구매가",sell:actual?"KB 고시 환매가":"KB 거래조건 기준 예상 환매가",basis:actual?"KB 고시 기준 1kg":"예상가 계산 기준 1kg",cost:actual?"KB 고시 기준가격":"국제 은 환산가격",hero:actual?"실버바 고시 구매비용 차이":"실버바 예상 추가 비용",rule:actual?"은행 고시 기준 · 시장 프리미엄 아님":"판매마진 19% · 부가세 10% · 시장 프리미엄 아님",source:(actual?"KB국민은행 고시":"은행 고시가격을 확인하지 못해 거래조건으로 계산한 예상값")+" · "+stamp(d.quoteAt)+(d.snapshotStatus==="saved"?" · 최근 저장값":"")+(actual?"":" · 판매마진 19%, 부가세 10%, 매입마진 7%"+(d.fxDate?" · 환율 기준일 "+d.fxDate:""))};
+ return {actual,reference:costBasis(d),buy:actual?"KB 고시 구매가":"KB 거래조건 기준 예상 구매가",sell:actual?"KB 고시 환매가":"KB 거래조건 기준 예상 환매가",basis:actual?"KB 고시 기준 1kg":"예상가 계산 기준 1kg",cost:actual?"KB 고시 기준가격":"국제 은 환산가격",hero:actual?"실버바 고시 구매비용 차이":"실버바 예상 추가 비용",rule:actual?"은행 고시 기준 · 시장 프리미엄 아님":"판매마진 19% · 부가세 10% · 시장 프리미엄 아님",source:(actual?"KB국민은행 고시":"은행 고시가격을 확인하지 못해 거래조건으로 계산한 예상값")+" · "+stamp(d.quoteAt)+(d.snapshotStatus==="saved"?" · 최근 저장값":"")+(actual?"":" · 판매마진 19%, 부가세 10%, 매입마진 7%"+(d.fxDate?" · 환율 기준일 "+d.fxDate:""))};
 }
-root.STQuote={current,premium,labels,stamp};
+root.STQuote={current,premium,labels,stamp,fxWon};
 try{const d=JSON.parse(document.querySelector("main")?.getAttribute("data-silver-quote-v547")||"null");if(current(d))root.STUnitPending=d}catch{}
 })(window);
