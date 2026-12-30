@@ -19,15 +19,22 @@ const won=n=>pos(n)?Math.round(n).toLocaleString("ko-KR")+"원":"—",usd=n=>pos
 const root=document.getElementById("home-metal-overview");if(!root)return;
 const button=root.querySelector("#hm-refresh"),state=root.querySelector("#hm-state"),last={};
 for(const s of METALS){try{const card=root.querySelector('[data-hm-symbol="'+s+'"]');last[s]=JSON.parse(card.getAttribute("data-hm-snapshot")||"null")}catch{last[s]=null}}
+const fxWon=n=>n.toLocaleString("ko-KR",{minimumFractionDigits:2,maximumFractionDigits:2})+"원";
 const stamp=d=>new Date(d).toLocaleString("ko-KR",{timeZone:"Asia/Seoul",year:"numeric",month:"2-digit",day:"2-digit",hour:"2-digit",minute:"2-digit",hour12:false});
+function updateAge(card,d){
+ const age=Date.now()-Date.parse(d?.updatedAt);
+ const badge=card.querySelector('[data-hm="age"]');
+ if(badge)badge.hidden=!(age>=3*3600000);
+}
 function render(card,d){
+ updateAge(card,d);
  const put=(k,v)=>{card.querySelector('[data-hm="'+k+'"]').textContent=v};
- put("don",won(d.krw?.perDon));put("gram",won(d.krw?.perGram));put("usd",usd(d.priceUsd));put("time","가격 "+stamp(d.updatedAt)+" (KST)"+(d.fx?" · 환율 "+d.fx.date:""));
+ put("don",won(d.krw?.perDon));put("gram",won(d.krw?.perGram));put("usd",usd(d.priceUsd));put("time","가격 "+stamp(d.updatedAt)+" (KST)"+(d.fx?" · 참고환율 "+fxWon(d.fx.usdKrw)+" ("+d.fx.date+")":""));
  put("status",(Date.now()-Date.parse(d.updatedAt)>DAY?"24시간 초과 · ":"")+(d.state==="saved"?"최근 저장 시세":"가격 기준값 확인")+(d.krw?"":" · 환율 확인 필요"));
 }
 function unavailable(card,s){
  try{const d=validated(last[s],s);render(card,d);card.querySelector('[data-hm="status"]').textContent=(Date.now()-Date.parse(d.updatedAt)>DAY?"24시간 초과 · ":"")+"갱신 실패 · 유효한 이전 저장값"+(d.krw?"":" · 환율 확인 필요")}
- catch{for(const k of ["don","gram","usd"])card.querySelector('[data-hm="'+k+'"]').textContent="—";card.querySelector('[data-hm="time"]').textContent="유효한 가격 기준시각 없음";card.querySelector('[data-hm="status"]').textContent="시세 확인 불가"}
+ catch{last[s]=null;updateAge(card,null);for(const k of ["don","gram","usd"])card.querySelector('[data-hm="'+k+'"]').textContent="—";card.querySelector('[data-hm="time"]').textContent="유효한 가격 기준시각 없음";card.querySelector('[data-hm="status"]').textContent="시세 확인 불가"}
 }
 window.addEventListener("st:silver-current",e=>{
  try{const raw=e.detail?.quote,d=validated(raw,"XAG"),card=root.querySelector('[data-hm-symbol="XAG"]');
@@ -35,6 +42,13 @@ window.addEventListener("st:silver-current",e=>{
   last.XAG=raw;if(e.detail.stale)d.state="saved";render(card,d)
  }catch{}
 });
+// Re-evaluate the badge on long visits without requesting new quotes.
+function refreshAges(){
+ for(const s of METALS)updateAge(root.querySelector('[data-hm-symbol="'+s+'"]'),last[s]);
+}
+refreshAges();
+setInterval(refreshAges,60000);
+document.addEventListener("visibilitychange",refreshAges);
 let busy=false;
 button.addEventListener("click",async()=>{
  if(busy)return;busy=true;button.disabled=true;state.textContent="네 금속의 기존 시세 API를 확인 중입니다.";

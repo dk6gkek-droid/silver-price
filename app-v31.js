@@ -5,7 +5,7 @@ const pct=n=>Number.isFinite(n)?`${n>=0?"+":""}${n.toFixed(2)}%`:"—";
 function cls(n){return Number.isFinite(n)?(n>=0?"up":"down"):""}
 function pg(){return Number.isFinite(state.xag)&&Number.isFinite(state.fx)?state.xag*state.fx/OZ:null}
 function render(){const g=pg(); if(Number.isFinite(g)){ $("priceDonHero").textContent=won(g*3.75);$("price100g").textContent=won(g*100);$("price500g").textContent=won(g*500);$("price1kg").textContent=won(g*1000);calc()}
- if(Number.isFinite(state.xag))$("xagPrice").textContent="$"+state.xag.toFixed(2);if(Number.isFinite(state.fx))$("usdKrw").textContent=won(state.fx);
+ if(Number.isFinite(state.xag))$("xagPrice").textContent="$"+state.xag.toFixed(2);if(Number.isFinite(state.fx))$("usdKrw").textContent=STQuote.fxWon(state.fx);
  if(state.historyModel&&state.historyModule){const m=state.historyModel,lib=state.historyModule;for(const [id,n] of [["change1d",1],["change1w",7],["change1m",30],["change1y",365]]){const v=m.metrics[n];$(id).textContent=lib.metricText(v);$(id).className=cls(v?.pct);$(id+"Date").textContent=lib.metricDate(v)}}
 
 }
@@ -56,7 +56,7 @@ async function loadPremium(){
   for(const [id,value] of [["premiumIntl",d.theoretical1kg],["premiumKbBuy",d.customerBuy]]){
     if($(id))$(id).dataset.price=String(value);
   }
-  set("premiumIntl",won(d.theoretical1kg));set("premiumKbBuy",won(d.customerBuy));set("premiumPct",pct(d.premiumPct));
+  set("premiumIntl",won(d.theoretical1kg));set("premiumKbBuy",won(d.customerBuy));set("heroPctBasis",l.reference);set("premiumPctBasis",l.reference);set("premiumPct",pct(d.premiumPct));
   set("premiumKbLabel",l.buy);set("premiumKbSell",won(d.customerSell));set("premiumSellLabel",l.sell);set("premiumBasisLabel",l.basis);set("costBasisLabel",l.cost);
   set("premiumHeroLabel",l.actual?"실버바 1kg 고시 구매비용 차이":"실버바 1kg 예상 추가 비용");set("premiumHeroRule",l.rule);const modeText=l.actual?"은행 고시"+(d.snapshotStatus==="saved"?" · 최근 저장값":""):"은행 고시 미확인 · 예상값";set("premiumHeroStatus",modeText);set("premiumModeBadge",l.actual?modeText:"은행 고시 미확인 · 거래조건 기준 예상값");for(const id of ["premiumHeroStatus","premiumModeBadge"])if($(id))$(id).dataset.mode=d.mode;set("premiumSource",l.source);
  }catch(e){
