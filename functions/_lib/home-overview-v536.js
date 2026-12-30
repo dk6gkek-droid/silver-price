@@ -34,7 +34,7 @@ export function overviewHTML(snapshots,now=Date.now()){
 export async function applyHomeOverview(rw,c){
  let snapshots={};try{snapshots=await readHomeSnapshots(c)}catch{}
  const html=overviewHTML(snapshots);
- rw.on("head",{element(e){e.append('<link rel="stylesheet" href="/home-metals-v536.css?v=5532"><script defer src="/home-metals-v536.js?v=5532"></script>',{html:true})}});
+ rw.on("head",{element(e){e.append('<link rel="stylesheet" href="/home-metals-v536.css?v=5532"><script defer src="/home-metals-v536.js?v=55361"></script>',{html:true})}});
  rw.on("#home-metal-anchor",{element(e){e.replace(html,{html:true})}});
  return rw;
 }
