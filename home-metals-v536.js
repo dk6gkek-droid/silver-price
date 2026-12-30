@@ -36,9 +36,15 @@ function unavailable(card,s){
  try{const d=validated(last[s],s);render(card,d);card.querySelector('[data-hm="status"]').textContent=(Date.now()-Date.parse(d.updatedAt)>DAY?"24시간 초과 · ":"")+"갱신 실패 · 유효한 이전 저장값"+(d.krw?"":" · 환율 확인 필요")}
  catch{last[s]=null;updateAge(card,null);for(const k of ["don","gram","usd"])card.querySelector('[data-hm="'+k+'"]').textContent="—";card.querySelector('[data-hm="time"]').textContent="유효한 가격 기준시각 없음";card.querySelector('[data-hm="status"]').textContent="시세 확인 불가"}
 }
+// Expose only a validated complete initial quote to the deferred home script.
+try{
+ const d=validated(last.XAG,"XAG");
+ if(d.krw)window.STOverviewSilver={xagUsd:d.priceUsd,updatedAt:d.updatedAt,usdKrw:d.fx.usdKrw,
+  fxDate:d.fx.date,fetchedAt:last.XAG.dataStatus.quoteFetchedAt,snapshotStatus:"saved"};
+}catch{}
 window.addEventListener("st:silver-current",e=>{
  try{const raw=e.detail?.quote,d=validated(raw,"XAG"),card=root.querySelector('[data-hm-symbol="XAG"]');
-  if(last.XAG&&Date.parse(last.XAG.updatedAt)>Date.parse(d.updatedAt))return;
+  if(!window.STHomeSilver&&last.XAG&&Date.parse(last.XAG.updatedAt)>Date.parse(d.updatedAt))return;
   last.XAG=raw;if(e.detail.stale)d.state="saved";render(card,d)
  }catch{}
 });
@@ -56,8 +62,14 @@ button.addEventListener("click",async()=>{
  try{
   const results=await Promise.allSettled(METALS.map(async s=>{
    const card=root.querySelector('[data-hm-symbol="'+s+'"]');
-   try{const r=await fetch(s==="XAG"?"/api/current?v=547":"/api/market-quote-v526?symbol="+s,{signal:controller.signal,headers:{Accept:"application/json"}});if(!r.ok)throw Error("http");const raw=await r.json(),d=validated(raw,s);last[s]=raw;render(card,d);return d.krw!==null}
-   catch{unavailable(card,s);return false}
+   try{const r=await fetch(s==="XAG"?"/api/current?v=547":"/api/market-quote-v526?symbol="+s,{cache:"no-store",signal:controller.signal,headers:{Accept:"application/json"}});if(!r.ok)throw Error("http");const raw=await r.json(),d=validated(raw,s);
+    if(s==="XAG"){
+     if(!d.krw||!window.STHomeSilver?.refresh(raw))throw Error("silver refresh rejected");
+     return true;
+    }
+    if(Date.parse(last[s]?.updatedAt)>Date.parse(d.updatedAt))throw Error("older quote");
+    last[s]=raw;render(card,d);return d.krw!==null}
+   catch{if(s==="XAG")window.STHomeSilver?.failed();unavailable(card,s);return false}
   }));
   const ok=results.filter(r=>r.status==="fulfilled"&&r.value).length;
   state.textContent=(ok===4?"네 금속의 원화 환산값을 확인했습니다.":ok+"개 금속 원화 환산값 확인 · 나머지는 환율 또는 시세 연결 확인 필요.")+" 동일 시점 가격이 아닙니다. 금속별 가격 기준시각과 환율 기준일을 확인하세요.";
