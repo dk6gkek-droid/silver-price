@@ -54,6 +54,8 @@ const CODE=new Set([
  "/price-display-v494.js",
  "/styles.css",
  "/quote-check-v5528.js",
+    "/quote-compare-v5535.css",
+    "/quote-compare-v5535.js",
  "/unit-tools-v496.js"
 ]);
 const IMAGE=new Set([
