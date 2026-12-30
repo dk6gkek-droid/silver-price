@@ -41,5 +41,5 @@ assert.match(rest.change(100000,102000,5000),/견적이 3,000원/);
 assert.match(rest.change(100000,110000,5000),/견적이 0원/);
 console.log("V55.0-28 quote scenarios and guide links passed");
 for (const slug of ["silver-price-500g","silver-price-1oz","silver-bar-guide","silver-break-even"]) {
-  assert.ok(read("sitemap.xml").includes("/"+slug+"</loc><lastmod>2026-12-29</lastmod>"));
+  assert.ok(read("sitemap.xml").includes("/"+slug+"</loc><lastmod>"+(slug==="silver-bar-guide"?"2026-12-30":"2026-12-29")+"</lastmod>"));
 }

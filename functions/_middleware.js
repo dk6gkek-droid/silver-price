@@ -21,12 +21,22 @@ function stamp(v){return new Date(timestamp(v)).toLocaleString("ko-KR",{timeZone
 function dateOnly(v){return /^\d{4}-\d{2}-\d{2}/.test(String(v))?String(v).slice(0,10):"날짜 확인 필요"}
 function key(path){return new Request("https://silver-today.com/__edgecache/"+path)}
 async function read(path){try{return await (await caches.default.match(key(path)))?.json()||null}catch{return null}}
+function silverAnswer(kind,d){
+ const g=d.xagUsd*d.usdKrw/31.1034768;
+ const price=m=>Math.round(g*m).toLocaleString("ko-KR")+"원";
+ const time=new Date(Date.parse(d.updatedAt)+9*3600000).toISOString().slice(0,16).replace("T"," ");
+ const unit=kind==="don"?"1돈(3.75g) "+price(3.75):kind==="hundred"?"100g(약 26.67돈) "+price(100):
+  kind==="kg"?"1kg(1,000g) "+price(1000):kind==="bar"?"500g "+price(500)+", 1kg "+price(1000):
+  "1돈(3.75g) "+price(3.75)+", 100g "+price(100)+", 1kg "+price(1000);
+ return time+" 한국시간 기준, 국제 은 시세의 원화 환산가는 "+unit+"입니다. 환율 기준일은 "+d.fxDate+"입니다. 실버바 구매 시 부가세와 판매마진은 별도입니다.";
+}
 export function build(kind,current,premium,longterm,history){
  const values={},html={},styles={};const set=(id,value)=>{values[id]=String(value)};
  const addNote=[];
  if(validPremium(premium)&&premium.mode==="estimate"&&validCurrent(current)){const basis=current.xagUsd*current.usdKrw/31.1034768*1000;premium={...premium,theoretical1kg:basis,customerBuy:basis*1.309,customerSell:basis*.93,premiumPct:30.9,roundTripGapPct:(1-.93/1.309)*100,quoteAt:current.updatedAt,date:new Date(timestamp(current.updatedAt)+9*3600000).toISOString().slice(0,10),fxDate:current.fxDate}}
  if(validCurrent(current)&&["home","kg","don","hundred","bar","oz","fivehundred","calc"].includes(kind)){
   const g=current.xagUsd*current.usdKrw/31.1034768;
+  if(["home","don","hundred","kg","bar"].includes(kind))set("silverAnswer",silverAnswer(kind,current));
   if(kind==="home"){for(const [id,m] of [["priceDonHero",3.75],["price100g",100],["price500g",500],["price1kg",1000]])set(id,won(g*m));set("xagPrice",usd(current.xagUsd));set("usdKrw",fxWon(current.usdKrw));set("updatedAt",stamp(current.updatedAt));set("apiStatus","최근 저장 시세");set("fxDate",current.fxDate||"기준일 미제공");set("calcValue",won(g*3.75));}
   else if(kind==="calc"){
    set("v",won(g*3.75));
@@ -54,6 +64,10 @@ export function build(kind,current,premium,longterm,history){
   if(rows.length===3&&kind==="risk")html.riskTable=rows.join("");
   if(rows.length===3&&kind==="compare")html.vgTable=rows.join("");
   if(kind==="fed"&&Array.isArray(longterm.cycles)){for(const [cycle,id] of [["2004-2006","c1"],["2015-2018","c2"],["2022-2023","c3"]]){const v=longterm.cycles.find(x=>x.id===cycle);if(finite(v?.silver?.change)&&finite(v?.gold?.change))set(id,"은 "+pct(v.silver.change)+" · 금 "+pct(v.gold.change)+" · "+v.period.actualFrom+" ~ "+v.period.actualTo+" · "+periodEvidence(v.period))}}
+  if(kind==="home"){
+   const cycle=longterm.cycles?.find(c=>c.id==="2022-2023");
+   if(finite(cycle?.silver?.change)&&finite(cycle?.gold?.change))set("fedSummary","2022~2023년 금리 인상기 · 은 "+pct(cycle.silver.change)+" · 금 "+pct(cycle.gold.change));
+  }
   if(rows.length&&kind==="home"){const m=longterm.metrics?.[20];if(m&&finite(m.silverMdd?.value)){set("checkMdd","20년 MDD "+pct(m.silverMdd.value));set("comparePeriod","공통 관측 기간 "+m.period.actualFrom+" ~ "+m.period.actualTo+" · "+m.period.observations.toLocaleString("ko-KR")+"일");set("silverReturn",pct(m.silverReturn));set("goldReturn",pct(m.goldReturn));set("riskCompare","은 MDD "+pct(m.silverMdd.value)+" · 금 MDD "+pct(m.goldMdd?.value))}}
   if(rows.length||kind==="fed"&&Object.keys(values).length){set("longtermStatus","최근 저장 분석 · 계산 기준 "+stamp(longterm.generatedAt)+" · 공통 관측 마지막 날짜 "+longterm.metrics[20].period.actualTo);addNote.push("장기 분석 계산 기준 "+stamp(longterm.generatedAt))}
  }
