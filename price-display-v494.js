@@ -20,6 +20,19 @@ function labels(d){
  const actual=d.mode==="actual";
  return {actual,reference:costBasis(d),buy:actual?"KB 고시 구매가":"KB 거래조건 기준 예상 구매가",sell:actual?"KB 고시 환매가":"KB 거래조건 기준 예상 환매가",basis:actual?"KB 고시 기준 1kg":"예상가 계산 기준 1kg",cost:actual?"KB 고시 기준가격":"국제 은 환산가격",hero:actual?"실버바 고시 구매비용 차이":"실버바 예상 추가 비용",rule:actual?"은행 고시 기준 · 시장 프리미엄 아님":"판매마진 19% · 부가세 10% · 시장 프리미엄 아님",source:(actual?"KB국민은행 고시":"은행 고시가격을 확인하지 못해 거래조건으로 계산한 예상값")+" · "+stamp(d.quoteAt)+(d.snapshotStatus==="saved"?" · 최근 저장값":"")+(actual?"":" · 판매마진 19%, 부가세 10%, 매입마진 7%"+(d.fxDate?" · 환율 기준일 "+d.fxDate:""))};
 }
-root.STQuote={current,premium,labels,stamp,fxWon};
+function silverAnswer(kind,d){
+ const g=d.xagUsd*d.usdKrw/31.1034768;
+ const price=m=>Math.round(g*m).toLocaleString("ko-KR")+"원";
+ const time=new Date(Date.parse(d.updatedAt)+9*3600000).toISOString().slice(0,16).replace("T"," ");
+ const unit=kind==="don"?"1돈(3.75g) "+price(3.75):kind==="hundred"?"100g(약 26.67돈) "+price(100):
+  kind==="kg"?"1kg(1,000g) "+price(1000):kind==="bar"?"500g "+price(500)+", 1kg "+price(1000):
+  "1돈(3.75g) "+price(3.75)+", 100g "+price(100)+", 1kg "+price(1000);
+ return time+" 한국시간 기준, 국제 은 시세의 원화 환산가는 "+unit+"입니다. 환율 기준일은 "+d.fxDate+"입니다. 실버바 구매 시 부가세와 판매마진은 별도입니다.";
+}
+function updateAnswer(kind,d){
+ const el=document.getElementById("silverAnswer");
+ if(el&&current(d))el.textContent=silverAnswer(kind,d);
+}
+root.STQuote={updateAnswer,current,premium,labels,stamp,fxWon};
 try{const d=JSON.parse(document.querySelector("main")?.getAttribute("data-silver-quote-v547")||"null");if(current(d))root.STUnitPending=d}catch{}
 })(window);

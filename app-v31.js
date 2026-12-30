@@ -4,7 +4,7 @@ const $=id=>document.getElementById(id); const won=n=>Number.isFinite(n)?Math.ro
 const pct=n=>Number.isFinite(n)?`${n>=0?"+":""}${n.toFixed(2)}%`:"—";
 function cls(n){return Number.isFinite(n)?(n>=0?"up":"down"):""}
 function pg(){return Number.isFinite(state.xag)&&Number.isFinite(state.fx)?state.xag*state.fx/OZ:null}
-function render(){const g=pg(); if(Number.isFinite(g)){ $("priceDonHero").textContent=won(g*3.75);$("price100g").textContent=won(g*100);$("price500g").textContent=won(g*500);$("price1kg").textContent=won(g*1000);calc()}
+function render(){const g=pg(); if(Number.isFinite(g)){ STQuote.updateAnswer("home",state.quote);$("priceDonHero").textContent=won(g*3.75);$("price100g").textContent=won(g*100);$("price500g").textContent=won(g*500);$("price1kg").textContent=won(g*1000);calc()}
  if(Number.isFinite(state.xag))$("xagPrice").textContent="$"+state.xag.toFixed(2);if(Number.isFinite(state.fx))$("usdKrw").textContent=STQuote.fxWon(state.fx);
  if(state.historyModel&&state.historyModule){const m=state.historyModel,lib=state.historyModule;for(const [id,n] of [["change1d",1],["change1w",7],["change1m",30],["change1y",365]]){const v=m.metrics[n];$(id).textContent=lib.metricText(v);$(id).className=cls(v?.pct);$(id+"Date").textContent=lib.metricDate(v)}}
 
@@ -18,7 +18,7 @@ async function load(){
  const initial=window.STUnitPending;if(STQuote.current(initial)){state.xag=initial.xagUsd;state.fx=initial.usdKrw;state.quote=initial;render()}
  try{
    const {d,stale}=await getStable(API.current,"st_current_v494",6*60*60*1000,STQuote.current);
-   if(!STQuote.current(d))throw Error("invalid or outdated price");state.xag=d.xagUsd;state.fx=d.usdKrw;state.quote=d;
+   if(!STQuote.current(d)||STQuote.current(initial)&&Date.parse(d.updatedAt)<Date.parse(initial.updatedAt))throw Error("invalid or outdated price");state.xag=d.xagUsd;state.fx=d.usdKrw;state.quote=d;
    $("apiStatus").textContent=stale?"최근 저장 시세 · 연결 대기":"시세 기준값 확인";
    if(!stale)$("apiStatus").classList.add("ok");
    $("updatedAt").textContent=STQuote.stamp(d.updatedAt);if($("fxDate"))$("fxDate").textContent=d.fxDate||"기준일 미제공";
@@ -44,7 +44,7 @@ async function load(){
    state.longterm=d;renderLongterm();if($("longtermStatus"))$("longtermStatus").textContent=STLongterm.status(d,stale)
  }catch(e){
    document.querySelectorAll('[id^="mdd"]').forEach(x=>{if(!x.id.includes("date")&&!/%/.test(x.textContent))x.textContent="자료 확인 필요"});
-   if(!/%/.test($("fedSummary").textContent))$("fedSummary").textContent="장기 데이터 연결을 확인하면 자동 계산됩니다."
+   if(!/%/.test($("fedSummary").textContent))$("fedSummary").textContent="해당 기간의 검증된 자료가 없습니다."
  }
 }
 

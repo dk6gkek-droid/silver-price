@@ -56,7 +56,7 @@
       const priceWord=kbLabel.includes("예상")?"실버바 예상 구매가는":"KB 고시 구매가는";
       sent.textContent=`${momentum}. ${priceWord} ${text("premiumPctBasis")} ${Math.abs(prem).toFixed(1)}% ${prem>=0?"높게":"낮게"} 표시되고 있습니다.`;
     }
-    set("checkPremium",Number.isFinite(prem)?`${text("premiumPctBasis")} ${fmtPct(prem)}`:"KB 가격 확인 중");
+    set("checkPremium",Number.isFinite(prem)?`${text("premiumPctBasis")} ${fmtPct(prem)}`:"KB 가격 자료 없음");
   }
 
   function renderRange(){
@@ -99,7 +99,7 @@
   }
 
   function renderChecks(){
-    const mdd=text("mdd20"); if(mdd!=="계산 중"&&mdd!=="—"&&mdd!=="데이터 확인 중")set("checkMdd",`20년 MDD ${mdd}`);
+    const mdd=text("mdd20"); if(mdd.includes("%"))set("checkMdd",`20년 MDD ${mdd}`);
   }
 
   function renderAll(){renderHeroPremium();renderBrief();renderRange();renderCost();renderChecks()}
