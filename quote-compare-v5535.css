@@ -1,0 +1,24 @@
+#quote-compare{scroll-margin-top:78px;word-break:keep-all;overflow-wrap:anywhere}
+#quote-compare .qc-line{display:grid;grid-template-columns:1fr repeat(2,minmax(0,1.45fr));gap:10px;align-items:center;padding:7px 0;border-bottom:1px solid var(--line);font-size:15px;font-variant-numeric:tabular-nums}
+#quote-compare .qc-line>*{min-width:0;text-align:right}
+#quote-compare .qc-line span{text-align:left;color:#435365}
+#quote-compare .qc-line input,#quote-compare select{width:100%;padding:9px 10px;color:#17283e;font-size:16px;border:1px solid #c6d1de;border-radius:9px}
+#quote-compare [aria-invalid=true]{border-color:#b0451c;background:#fff9f2}
+#quote-compare .qc-head{color:#21476c;background:#edf4fa;border-radius:9px;margin-top:14px;padding:10px;font-weight:800}
+#quote-compare .qc-actions{display:flex;gap:8px;justify-content:flex-end;flex-wrap:wrap}
+#quote-compare button{padding:9px 15px;font-size:14px}
+#qc-reset{background:#edf1f5;color:#344459}
+#quote-compare .qc-note,#quote-compare details{color:#526175;font-size:14px;line-height:1.6}
+#quote-compare .qc-confirm{display:flex;align-items:flex-start;gap:9px;font-size:14px;cursor:pointer}
+#qc-same{flex:0 0 19px;width:19px;height:19px;margin:2px 0;accent-color:#155e59}
+#qc-message{margin-top:16px;border-radius:12px;padding:15px 17px;background:#e6f6f0;color:#10524a;font-weight:700}
+#quote-compare strong[id$="-total"]{color:#155e59;font-size:1.13em}
+#quote-compare summary{cursor:pointer;font-weight:800}
+@media(max-width:560px){
+ #quote-compare{padding:14px}
+ #quote-compare .qc-line{grid-template-columns:23% repeat(2,minmax(0,1fr));gap:4px;font-size:12px}
+ #quote-compare .qc-head{padding:8px 3px}
+ #quote-compare .qc-line input,#quote-compare select{padding:9px 3px;letter-spacing:-.6px}
+ #quote-compare .qc-line strong{overflow-wrap:anywhere}
+ #qc-message{font-size:14px}
+}
