@@ -85,7 +85,7 @@ for(const slug of ["silver-investment","silver-etf","silver-break-even"]){
   const [target,id]=href.split("#");
   assert.ok(paths.includes(target)&&read(local(target)).includes('id="'+id+'"'),href);count++;
  }
- assert.ok(read("sitemap.xml").includes("/"+slug+"</loc><lastmod>2026-12-29</lastmod>"));
+ assert.ok(read("sitemap.xml").includes("/"+slug+"</loc><lastmod>"+(slug==="silver-break-even"?"2026-12-30":"2026-12-29")+"</lastmod>"));
 }
 assert.ok(count>=7);
 console.log("V55.0-25 fixtures passed:",paths.length,"URLs,",redirects,"alias checks,",pairs.size/2,"language pairs,",count,"fragment links");

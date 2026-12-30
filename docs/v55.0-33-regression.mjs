@@ -32,5 +32,5 @@ try{
 const pages=[...Object.values(paths),"silver-vs-gold"];
 for(const f of pages)assert.doesNotMatch(read(f+".html"),/계산 중|확인 중|로딩 중|연결 중|불러오는 중/);
 const updated=[...read("sitemap.xml").matchAll(/<loc>https:\/\/silver-today\.com\/([^<]*)<\/loc><lastmod>2026-12-30<\/lastmod>/g)].map(x=>x[1]||"index");
-assert.deepEqual(updated.sort(),pages.sort());
+assert.deepEqual(updated.sort(),[...pages,"silver-break-even"].sort());
 console.log("V55.0-33 KST, per-unit prices, SSR/client parity, missing data and 6 modified pages passed");
